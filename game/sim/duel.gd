@@ -29,6 +29,7 @@ var arena_radius := 6.5
 var wins: Array[int] = [0, 0]
 var round_index := 1
 var last_winner := -1
+var _uid := 0
 
 
 func _init(native_a: int, native_b: int) -> void:
@@ -310,13 +311,15 @@ func _gather_attack(f: Fighter, opp: Fighter, contacts: Array[Dictionary]) -> vo
 	match int(m.kind):
 		Moves.Kind.PROJECTILE:
 			if since == 0:
-				projectiles.append({"owner": f.index, "move": m, "id": f.move_id, "origin": f.planar(), "y": f.pos.y,
+				_uid += 1
+				projectiles.append({"uid": _uid, "owner": f.index, "move": m, "id": f.move_id, "origin": f.planar(), "y": f.pos.y,
 					"aim": f.facing, "front": 0.0, "life": int(m.life), "fresh": true})
 				_emit("release", f.index, {"move": f.move_id})
 			return
 		Moves.Kind.BARRIER:
 			if since == 0:
-				barriers.append({"owner": f.index, "pos": f.planar() + f.facing * 0.9, "normal": f.facing, "half": 0.9, "life": int(m.life)})
+				_uid += 1
+				barriers.append({"uid": _uid, "owner": f.index, "pos": f.planar() + f.facing * 0.9, "normal": f.facing, "half": 0.9, "life": int(m.life)})
 				_emit("barrier", f.index)
 			return
 		Moves.Kind.DEFLECT:

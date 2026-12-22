@@ -388,8 +388,9 @@ def juno():
             m.add(fuse([arm(b, k, 0.0070, t, t + 0.022)], 0.006, 2, 0.4), rgb("cfc4b2"), allow=("forearm",))
         m.add(fuse(boot(b, k, 0.27), 0.010, 5, 0.35), rgb("4b2c28"), allow=("shin", "foot", "toe"))
         m.add(fuse([boot(b, k, 0.285)[0]], 0.009, 2, 0.35), lambda p: trim if p.z > 0.245 else rgb("4b2c28"), allow=("shin", "foot"), cuts=[((0, 0, 0.245), Z)])
-    m.add(fuse([leg(b, k, 0.012, 0.94, 0.14, 0.020) for k in (1, -1)] + [torso(b, 0.010, 0.84, 1.03)], 0.012, 8, 0.30), coal,
-          allow=("hips", "spine", "thigh", "shin"))
+    for k in (1, -1):
+        m.add(fuse([leg(b, k, 0.012, 0.94, 0.14, 0.020)], 0.011, 8, 0.32), coal, allow=("hips", "thigh", "shin"))
+    m.add(fuse([torso(b, 0.012, 0.84, 1.03)], 0.012, 5, 0.32), coal, allow=("hips", "spine", "thigh"))
 
     def vest_paint(p):
         lapel = 0.150 - (p.z - 1.10) * 0.44
@@ -451,8 +452,9 @@ def teo():
         m.add(fuse(hand(b, k, False), 0.0060, 4, 0.45), skin, bone="hand_" + side)
         m.add(fuse([arm(b, k, 0.020, 0.0, 0.52)], 0.010, 5, 0.40), lambda p: cream if abs(p.x) > x0 - 0.020 else teal, allow=("clavicle", "upperarm", "forearm"), cuts=[(((x0 - 0.020) * k, 0, 0), X)])
         m.add(fuse(boot(b, k, 0.29), 0.010, 5, 0.35), plum, allow=("shin", "foot", "toe"))
-    m.add(fuse([leg(b, k, 0.018, 0.94, 0.14, 0.034) for k in (1, -1)] + [torso(b, 0.010, 0.84, 1.03)], 0.012, 8, 0.30), cream,
-          allow=("hips", "spine", "thigh", "shin"))
+    for k in (1, -1):
+        m.add(fuse([leg(b, k, 0.018, 0.94, 0.14, 0.034)], 0.011, 8, 0.32), cream, allow=("hips", "thigh", "shin"))
+    m.add(fuse([torso(b, 0.012, 0.84, 1.03)], 0.012, 5, 0.32), cream, allow=("hips", "spine", "thigh"))
 
     def jacket(p):
         if p.y < 0.0 and abs(p.x) < 0.014 + max(0.0, p.z - 1.20) * 0.24:

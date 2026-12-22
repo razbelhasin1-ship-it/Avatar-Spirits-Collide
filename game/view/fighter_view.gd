@@ -14,6 +14,7 @@ var skeleton: Skeleton3D
 var body_material: ShaderMaterial
 var eye_material: ShaderMaterial
 var mark_material: ShaderMaterial
+var _model: Node3D
 var _index: Dictionary = {}
 var _parent: Dictionary = {}
 var _rest: Dictionary = {}
@@ -22,6 +23,7 @@ var _at: Dictionary = {}
 
 
 func setup(model: Node3D) -> void:
+	_model = model
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	body_material = ShaderMaterial.new()
@@ -54,6 +56,12 @@ func setup(model: Node3D) -> void:
 func set_power(amount: float) -> void:
 	eye_material.set_shader_parameter("power", amount)
 	mark_material.set_shader_parameter("power", amount)
+
+
+## Whole-body pitch for launches and knockdowns, lifted so the back rests on the floor.
+func set_body_pitch(angle: float) -> void:
+	_model.rotation.x = angle
+	_model.position.y = 0.13 * clampf(absf(angle) / 1.48, 0.0, 1.0)
 
 
 func bone_position(bone: String) -> Vector3:
