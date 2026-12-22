@@ -12,6 +12,7 @@ import bpy
 import bmesh  # Only importable once bpy has loaded.
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 CHIN = 1.515
@@ -129,7 +130,14 @@ def ball(c, rx, ry, rz, n=12):
     return tube(rings, X, Y, 14)
 
 
+class Shape(tuple):
+    """Vertices and faces of a thinned part. `dense` looks up normals from the surface before thinning."""
+    dense = None
+
+
 def fuse(shapes, voxel, smooth=6, ratio=0.3):
+    # Wide cloth and limbs need far fewer triangles than faces and fingers.
+    ratio *= 0.36 if voxel >= 0.010 else 0.50 if voxel >= 0.0075 else 0.66
     vs, fs = [], []
     for v, f in shapes:
         o = len(vs)
@@ -144,11 +152,19 @@ def fuse(shapes, voxel, smooth=6, ratio=0.3):
     if smooth:
         m = ob.modifiers.new("soft", "SMOOTH")
         m.factor, m.iterations = 0.5, smooth
+    dg = bpy.context.evaluated_depsgraph_get()
+    full = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
+    dense = KDTree(len(full.vertices))
+    normals = [v.normal.copy() for v in full.vertices]
+    for v in full.vertices:
+        dense.insert(v.co, v.index)
+    dense.balance()
     m = ob.modifiers.new("thin", "DECIMATE")
     m.ratio = ratio
     dg = bpy.context.evaluated_depsgraph_get()
     out = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
-    res = [v.co.copy() for v in out.vertices], [tuple(p.vertices) for p in out.polygons]
+    res = Shape(([v.co.copy() for v in out.vertices], [tuple(p.vertices) for p in out.polygons]))
+    res.dense = lambda p: sum((normals[i] / (d + 0.001) for _, i, d in dense.find_n(p, 4)), Vector()).normalized()
     bpy.data.objects.remove(ob)
     return res
 
@@ -173,20 +189,25 @@ class Model:
     def __init__(self, rig):
         self.rig, self.v, self.f, self.c, self.w, self.m = rig, [], [], [], [], []
         self.k, self.skin = [], None
+        self.n = []  # Shading normals, or None where the part's own shape is good enough.
 
-    def add(self, shape, colour, allow=None, bone=None, mat=0, cuts=(), keep=False):
-        """`keep` marks parts that never change with the mirror-match palette: skin, hair, eyes."""
+    def add(self, shape, colour, allow=None, bone=None, mat=0, cuts=(), keep=False, over=False):
+        """`keep` marks parts that never change with the mirror-match palette: skin, hair, eyes.
+        Cloth hanging over the legs, and anything worn on it (`over`), is marked so it wins against the leg just beneath it."""
+        dense = getattr(shape, "dense", None)
         vs, fs = slice_mesh(shape, cuts) if cuts else shape
         o = len(self.v)
         for p in vs:
             self.v.append(p)
+            self.n.append(dense(p) if dense else None)
             self.w.append(bone(p) if callable(bone) else dict(bone) if isinstance(bone, dict) else {bone: 1.0} if bone else self.rig.weights(p, allow))
         for f in fs:
             self.f.append(tuple(i + o for i in f))
             self.m.append(mat)
             mid = sum((vs[i] for i in f), Vector()) / len(f)
             self.c.append(colour(mid) if callable(colour) else colour)
-            self.k.append(keep or mat != 0 or bone == "head" or self.c[-1] == self.skin)
+            hangs = mid.z < 0.985 and any(n.startswith("skirt") for i in f for n in self.w[i + o])
+            self.k.append(1.0 if keep or mat != 0 or bone == "head" or self.c[-1] == self.skin else 0.25 if over or hangs else 0.5)
 
     def tree(self):
         return BVHTree.FromPolygons(self.v, self.f)
@@ -300,18 +321,23 @@ def leg(b, k, grow=0.0, z0=0.94, z1=0.09, loose=0.0):
     prof = [(0.94, 0.066, 0), (0.88, 0.080, -0.002), (0.80, 0.084, -0.004), (0.65, 0.069, -0.008), (0.52, 0.053, -0.012), (0.46, 0.050, -0.008),
             (0.38, 0.056, 0.008), (0.28, 0.049, 0.014), (0.16, 0.036, 0.018), (0.07, 0.034, 0.02)]
     rings = []
-    for z, rad, y in prof:
-        if z1 <= z <= z0:
-            puff = loose * math.sin(max(0.0, min(1.0, (0.94 - z) / 0.62)) * math.pi)
-            rings.append(((h, y, z), rad * r + grow + puff, rad * r * 1.04 + grow + puff))
+    inside = [p for p in prof if z1 < p[0] <= z0]
+    after = next((p for p in prof if p[0] <= z1), prof[-1])
+    t = (inside[-1][0] - z1) / (inside[-1][0] - after[0])
+    inside.append((z1, inside[-1][1] + (after[1] - inside[-1][1]) * t - 0.004, inside[-1][2] + (after[2] - inside[-1][2]) * t))
+    for z, rad, y in inside:
+        puff = loose * math.sin(max(0.0, min(1.0, (0.94 - z) / 0.62)) * math.pi)
+        rings.append(((h, y, z), rad * r + grow + puff, rad * r * 1.04 + grow + puff))
     return tube(rings, X, Y, 18)
 
 
 def boot(b, k, top=0.30, wide=0.0):
     h, r = 0.095 * b["hip"] * k, b["limb"]
     g = 0.017 + wide
-    shaft = tube([((h, 0.012, top), 0.058 * r + g, 0.062 * r + g), ((h, 0.014, top - 0.03), 0.056 * r + g, 0.060 * r + g),
-                  ((h, 0.018, 0.14), 0.042 * r + 0.008, 0.046 * r + 0.008), ((h, 0.02, 0.06), 0.044, 0.052)], X, Y, 18)
+    g -= 0.005
+    vs, fs = tube([((h, 0.012, top), 0.057 * r + g, 0.059 * r + g), ((h, 0.014, top - 0.03), 0.056 * r + g, 0.058 * r + g),
+                   ((h, 0.018, 0.14), 0.042 * r + 0.008, 0.046 * r + 0.008), ((h, 0.02, 0.06), 0.044, 0.052)], X, Y, 18)
+    shaft = [Vector((v.x, v.y, v.z - max(0.0, v.y) * 0.55 * max(0.0, min(1.0, (v.z - top + 0.05) / 0.05)))) for v in vs], fs
     sole = tube([((h, 0.066, 0.040), 0.026, 0.030), ((h, 0.045, 0.045), 0.040, 0.044), ((h, -0.02, 0.052), 0.043, 0.051),
                  ((h, -0.09, 0.040), 0.050, 0.039), ((h, -0.15, 0.030), 0.045, 0.029), ((h, -0.185, 0.024), 0.026, 0.018)], X, Z, 16)
     return [shaft, sole]
@@ -393,7 +419,7 @@ def juno():
     for x, z in ((0.020, 0.096), (0.029, 0.090), (0.038, 0.097), (0.012, 0.104), (0.045, 0.089), (0.033, 0.083)):
         for k in (1, -1):
             m.decal(tree, lens(x * k, CHIN + z, 0.0013, 0.0014, cols=5, rows=3), shade, 0, 0.0018)
-    skin_parts = [torso(b, 0.0, 1.10)] + [arm(b, k) for k in (1, -1)]
+    skin_parts = [torso(b, 0.0, 1.34)] + [arm(b, k) for k in (1, -1)]
     m.add(fuse(skin_parts, 0.011, 8, 0.30), skin)
     for k in (1, -1):
         m.add(fuse(hand(b, k, True), 0.0060, 4, 0.45), tape, bone="hand_" + ("l" if k > 0 else "r"))
@@ -403,7 +429,7 @@ def juno():
         m.add(fuse(boot(b, k, 0.27), 0.010, 5, 0.35), rgb("4b2c28"), allow=("shin", "foot", "toe"))
         m.add(fuse([boot(b, k, 0.285)[0]], 0.009, 2, 0.35), lambda p: trim if p.z > 0.245 else rgb("4b2c28"), allow=("shin", "foot"), cuts=[((0, 0, 0.245), Z)])
     for k in (1, -1):
-        m.add(fuse([leg(b, k, 0.012, 0.94, 0.14, 0.020)], 0.011, 8, 0.32), coal, allow=("hips", "thigh", "shin"))
+        m.add(fuse([leg(b, k, 0.012, 0.94, 0.18, 0.020)], 0.011, 8, 0.32), coal, allow=("hips", "thigh", "shin"))
     m.add(fuse([torso(b, 0.012, 0.84, 1.03)], 0.012, 5, 0.32), coal, allow=("hips", "spine", "thigh"))
 
     def vest_paint(p):
@@ -417,7 +443,7 @@ def juno():
     m.add(fuse([torso(b, 0.024, 1.02, 1.11)], 0.010, 4, 0.40), rgb("c08a3a"), allow=("hips", "spine"))
     for dx, l in ((0.10, 0.24), (0.125, 0.18)):
         m.add(fuse([path([((dx, -0.105, 1.05), 0.013), ((dx + 0.02, -0.125, 1.05 - l * 0.5), 0.012), ((dx + 0.025, -0.120, 1.05 - l), 0.015)], 8)], 0.007, 2, 0.4),
-              rgb("c08a3a"), bone={"hips": 0.6, "thigh_l": 0.4})
+              rgb("c08a3a"), bone={"hips": 0.6, "thigh_l": 0.4}, over=True)
     locks = []
     for i in range(7):
         x = -0.048 + i * 0.016
@@ -467,7 +493,7 @@ def corin():
         m.add(fuse(hand(b, k, True), 0.0060, 4, 0.45), skin, bone="hand_" + side)
         m.add(fuse(boot(b, k, 0.31, 0.007), 0.010, 5, 0.35), plum, allow=("shin", "foot", "toe"))
     for k in (1, -1):
-        m.add(fuse([leg(b, k, 0.018, 0.94, 0.14, 0.034)], 0.011, 8, 0.32), cream, allow=("hips", "thigh", "shin"))
+        m.add(fuse([leg(b, k, 0.018, 0.94, 0.21, 0.034)], 0.011, 8, 0.32), cream, allow=("hips", "thigh", "shin"))
     m.add(fuse([torso(b, 0.012, 0.84, 1.03)], 0.012, 5, 0.32), cream, allow=("hips", "spine", "thigh"))
 
     def jacket(p):
@@ -482,7 +508,7 @@ def corin():
           cuts=[(((x0 - 0.020) * k, 0, 0), X) for k in (1, -1)] + [((0.014 * k, 0, 1.20), (1, 0, 0)) for k in (1, -1)] + [((0.014 * k, 0, 1.20), (1, 0, -0.24 * k)) for k in (1, -1)] + [((0, 0, 1.20), Z), ((0, 0, 0.80), Z), ((0, 0, 0), Y)])
     m.add(fuse([tube([((0, 0.008, 1.40), 0.088, 0.086), ((0, 0.010, 1.455), 0.082, 0.082), ((0, 0.014, 1.495), 0.074, 0.076)], X, Y, 24)], 0.008, 3, 0.4), cream, allow=("neck", "chest"))
     m.add(fuse([torso(b, 0.040, 1.02, 1.11)], 0.010, 3, 0.40), plum, allow=("hips", "spine"))
-    m.add(fuse([ball((-0.135, -0.075, 1.010), 0.036, 0.028, 0.044)], 0.007, 3, 0.4), rgb("8a5a34"), bone="hips")
+    m.add(fuse([ball((-0.135, -0.075, 1.010), 0.036, 0.028, 0.044)], 0.007, 3, 0.4), rgb("8a5a34"), bone="hips", over=True)
     curls, n = [], 0
     for row, (z, r, count, size) in enumerate(((0.150, 0.080, 11, 0.024), (0.182, 0.076, 12, 0.027), (0.212, 0.060, 10, 0.028), (0.236, 0.034, 7, 0.028), (0.250, 0.0, 1, 0.030))):
         for i in range(count):
@@ -537,8 +563,10 @@ def start(b, skin, spec, hair=None, line=0.104):
     return rig, m, tree
 
 
-def arms(m, b, skin, fist, glove=None):
-    m.add(fuse([torso(b, 0.0, 1.10)] + [arm(b, k) for k in (1, -1)], 0.011, 8, 0.28), skin)
+def arms(m, b, skin, fist, glove=None, sleeve=0.0):
+    """Bare arms. Under a long `sleeve` (a fraction of the arm) there is no skin that could show through a fold."""
+    under = [torso(b, 0.0, 1.35)] + [arm(b, k, 0.0, sleeve - 0.10) for k in (1, -1)] if sleeve else [torso(b, 0.0, 1.10)] + [arm(b, k) for k in (1, -1)]
+    m.add(fuse(under, 0.011, 8, 0.28), skin)
     for k in (1, -1):
         m.add(fuse(hand(b, k, fist), 0.0060, 4, 0.42), glove or skin, bone="hand_" + ("l" if k > 0 else "r"))
 
@@ -566,7 +594,7 @@ def coat(m, b, paint, grow=0.02, lo=1.02, hi=1.45, skirt=(), to=0.0, sleeve=None
 
 def legs(m, b, cloth, shoe, loose=0.02, top=0.28, wide=0.005):
     for k in (1, -1):
-        m.add(fuse([leg(b, k, 0.012, 0.94, 0.14, loose)], 0.011, 8, 0.28), cloth, allow=("hips", "thigh", "shin"))
+        m.add(fuse([leg(b, k, 0.012, 0.94, top - 0.10, loose)], 0.011, 8, 0.28), cloth, allow=("hips", "thigh", "shin"))
         m.add(fuse(boot(b, k, top, wide), 0.010, 5, 0.32), shoe, allow=("shin", "foot", "toe"))
     m.add(fuse([torso(b, 0.012, 0.84, 1.03)], 0.012, 5, 0.30), cloth, allow=("hips", "spine", "thigh"))
 
@@ -575,8 +603,8 @@ def shell(rows, seg=28):
     return tube([((0, 0.008 + y, z), rx, ry) for z, rx, ry, y in rows], X, Y, seg)
 
 
-def band_at(m, b, z0, z1, grow, colour, allow=("hips", "spine")):
-    m.add(fuse([torso(b, grow, z0, z1)], 0.010, 3, 0.40), colour, allow=allow)
+def band_at(m, b, z0, z1, grow, colour, allow=("hips", "spine"), over=False):
+    m.add(fuse([torso(b, grow, z0, z1)], 0.0098, 3, 0.40), colour, allow=allow, over=over)
 
 
 def crop(b, grow=0.010, z0=0.120, back=0.014, slant=0.85):
@@ -637,7 +665,7 @@ def ikaro():
         m.add(fuse([arm(b, k, 0.014, 0.50, 0.97)], 0.009, 4, 0.36), copper, allow=("forearm", "hand"))
         for t in (0.55, 0.92):
             m.add(fuse([arm(b, k, 0.020, t, t + 0.030)], 0.007, 2, 0.36), rgb("7c4122"), allow=("forearm",))
-    arms(m, b, skin, False)
+    arms(m, b, skin, False, sleeve=0.50)
     legs(m, b, rgb("4a4038"), rgb("33271f"), 0.018, 0.27)
 
     def paint(p):
@@ -661,14 +689,14 @@ def nerin():
     m.add(fuse([ball((0, 0.112 + 0.010 * math.sin(i * 0.5) + min(i, 4) * 0.010, CHIN + 0.150 - i * 0.045), 0.027 - i * 0.0008, 0.024, 0.031, 9) for i in range(13)], 0.0075, 1, 0.45), hair, bone=hang, keep=True)
     for i in (3, 6, 9, 12):
         m.add(ball((0, 0.150 + 0.006 * math.sin(i), CHIN + 0.170 - i * 0.045), 0.033, 0.031, 0.014, 8), rgb("ffc766"), bone=hang, keep=True)
-    arms(m, b, skin, True, rgb("2c2a38"))
+    arms(m, b, skin, True, rgb("2c2a38"), 0.64)
     legs(m, b, ink, rgb("6a3d22"), 0.012, 0.33)
     paint = lambda p: ink if p.z < 0.965 or p.z > 1.42 or (p.y < 0 and abs(p.x - 0.045) < 0.012) else saffron
     coat(m, b, paint, 0.018, 1.02, 1.46, [(1.12, 0.136, 0.110, 0), (1.02, 0.162, 0.130, 0), (0.91, 0.190, 0.152, 0)], to=0.64, sleeve=saffron, cuff=ink, band=0.05, loose=0.006,
          cuts=[((0, 0, 0.965), Z), ((0, 0, 1.42), Z), ((0.057, 0, 0), X), ((0.033, 0, 0), X), ((0, 0, 0), Y)])
     m.add(fuse([path([(round_body(b, z, a, 0.034), 0.013) for z, a in ((1.40, -2.3), (1.28, -1.7), (1.16, -1.0), (1.04, -0.4))], 8)], 0.007, 2, 0.4), rgb("6a3d22"), allow=("spine", "chest", "hips"))
-    m.add(fuse([ball((0.158, -0.074, 0.990), 0.044, 0.034, 0.050)], 0.007, 3, 0.4), rgb("8a5530"), bone="hips")
-    band_at(m, b, 1.05, 1.09, 0.028, rgb("6a3d22"))
+    m.add(fuse([ball((0.158, -0.074, 0.990), 0.044, 0.034, 0.050)], 0.007, 3, 0.4), rgb("8a5530"), bone="hips", over=True)
+    band_at(m, b, 1.05, 1.09, 0.038, rgb("6a3d22"))
     return rig, m
 
 
@@ -690,7 +718,7 @@ def oriel():
             if z > 0.108 - y * 1.05 + 0.006:
                 curls.append(ball((math.sin(a) * r, y, CHIN + z), 0.018, 0.018, 0.015, 8))
     m.add(fuse(curls + [crop(b, 0.004)], 0.0065, 1, 0.42), white, bone="head")
-    arms(m, b, skin, True)
+    arms(m, b, skin, True, sleeve=0.57)
     skin_tree = m.tree()
     x0 = 0.17 * b["shoulder"] + 0.27 * b["arm_len"]
     for k in (1, -1):
@@ -717,7 +745,7 @@ def castor():
     m.add(fuse([crop(b, 0.006)] + combed, 0.0065, 2, 0.45), hair, bone="head")
     for k in (1, -1):
         m.add(fuse([path([((0.080 * k, -0.016, CHIN + 0.140), 0.010), ((0.080 * k, -0.034, CHIN + 0.090), 0.014), ((0.068 * k, -0.056, CHIN + 0.050), 0.012), ((0.052 * k, -0.070, CHIN + 0.036), 0.004)], 8)], 0.0055, 2, 0.5), hair, bone="head")
-    arms(m, b, skin, True, rgb("ddd8cc"))
+    arms(m, b, skin, True, rgb("ddd8cc"), 0.93)
     legs(m, b, rgb("2f2a34"), rgb("241d22"), 0.010, 0.35)
     paint = lambda p: rgb("6d3f5e") if p.y < 0 and p.z > 1.10 and abs(abs(p.x) - 0.030 - (p.z - 1.10) * 0.24) < 0.014 else plum
     coat(m, b, paint, 0.026, 1.02, 1.45, [(1.10, 0.176, 0.140, 0), (0.92, 0.220, 0.168, 0.004), (0.66, 0.256, 0.200, 0.010), (0.44, 0.274, 0.218, 0.016)], to=0.93, cuff=brass, band=0.035,
@@ -780,7 +808,7 @@ def bram():
         beard += [ball((x * 1.1, -0.084 - i * 0.004, CHIN - 0.030 - i * 0.026), 0.017 - i * 0.0016, 0.015, 0.018, 8) for i in range(6)]
     m.add(fuse(beard, 0.0065, 1, 0.45), hair, bone="head")
     m.add(fuse([path([((0.0, -0.108, CHIN + 0.068), 0.011), ((0.026 * k, -0.103, CHIN + 0.064), 0.013), ((0.054 * k, -0.080, CHIN + 0.050), 0.010)], 8) for k in (1, -1)], 0.0055, 1, 0.5), hair, bone="head")
-    arms(m, b, skin, True)
+    arms(m, b, skin, True, sleeve=0.66)
     legs(m, b, navy, rgb("2b2623"), 0.022, 0.37)
     paint = lambda p: navy if p.y < 0 and abs(p.x) < 0.030 + max(0, p.z - 1.24) * 0.3 else oil
     coat(m, b, paint, 0.024, 1.02, 1.45, [(1.10, 0.194, 0.156, 0), (0.94, 0.238, 0.188, 0), (0.72, 0.270, 0.214, 0)], to=0.66, sleeve=oil, cuff=rgb("a87c1e"), band=0.05,
@@ -805,19 +833,18 @@ def hesta():
     paint = lambda p: bone_c if (p.y < 0 and abs(p.x) < 0.052) or p.z > 1.415 else rust
     coat(m, b, paint, 0.018, 1.02, 1.45, to=0.24, sleeve=rust, loose=0.002, cuts=[((0.052 * k, 0, 0), X) for k in (1, -1)] + [((0, 0, 0), Y), ((0, 0, 1.415), Z)])
     for k in (1, -1):
-        for z, r, tone in ((1.432, 0.086, rust), (1.404, 0.094, bone_c)):
-            m.add(fuse([ball(((0.176 + (0.040 if tone == bone_c else 0.0)) * b["shoulder"] * k, 0.004, z), r, r * 0.98, 0.052, 12)], 0.009, 3, 0.36), tone, allow=("clavicle", "upperarm"))
+        m.add(fuse([ball((0.186 * b["shoulder"] * k, 0.004, 1.424), 0.100, 0.098, 0.064, 14)], 0.009, 3, 0.5), lambda p: bone_c if p.z < 1.412 else rust, allow=("clavicle", "upperarm"), cuts=[((0, 0, 1.412), Z)])
         m.add(fuse([arm(b, k, 0.014, 0.56, 0.96)], 0.009, 3, 0.36), rust, allow=("forearm", "hand"))
         for t in (0.60, 0.88):
             m.add(fuse([arm(b, k, 0.019, t, t + 0.026)], 0.007, 2, 0.36), bone_c, allow=("forearm",))
     legs(m, b, rgb("5a4a42"), rgb("6e3522"), 0.016, 0.39)
     for y, length, half, tone, swing in ((-1, 0.44, 0.086, rust, "skirt_f"), (1, 0.44, 0.092, rust, "skirt_b")):
         flat = [((0, 0.008 + y * (0.130 + 0.05 * t), 1.06 - length * t), half + 0.016 * t, 0.014) for t in (0.0, 0.3, 0.6, 1.0)]
-        m.add(fuse([tube(flat, X, Y, 16)], 0.008, 2, 0.36), lambda p, c=tone: bone_c if p.z < 0.665 else c, bone=lambda p, w=swing: {"hips": 1.0 - min(1.0, max(0.0, (1.02 - p.z) / 0.3)) * 0.9, w: min(1.0, max(0.0, (1.02 - p.z) / 0.3)) * 0.9}, cuts=[((0, 0, 0.665), Z)])
+        m.add(fuse([tube(flat, X, Y, 16)], 0.008, 2, 0.36), lambda p, c=tone: bone_c if p.z < 0.665 else c, bone=lambda p, w=swing: {"hips": 1.0 - min(1.0, max(0.0, (1.02 - p.z) / 0.3)) * 0.9, w: min(1.0, max(0.0, (1.02 - p.z) / 0.3)) * 0.9}, cuts=[((0, 0, 0.665), Z)], over=True)
     for k in (1, -1):
         flat = [((k * (0.176 + 0.03 * t), 0.008, 1.05 - 0.27 * t), 0.014, 0.088 - 0.012 * t) for t in (0.0, 0.35, 0.7, 1.0)]
-        m.add(fuse([tube(flat, X, Y, 16)], 0.008, 2, 0.36), bone_c, allow=("hips", "thigh"))
-    band_at(m, b, 1.02, 1.10, 0.034, rgb("3f2a22"))
+        m.add(fuse([tube(flat, X, Y, 16)], 0.008, 2, 0.36), bone_c, allow=("hips", "thigh"), over=True)
+    band_at(m, b, 1.02, 1.10, 0.034, rgb("3f2a22"), over=True)
     return rig, m
 
 
@@ -831,7 +858,7 @@ def aldous():
         m.add(fuse([path([((0.016 * k, -0.098, CHIN + 0.140), 0.005), ((0.034 * k, -0.096, CHIN + 0.146), 0.008), ((0.054 * k, -0.078, CHIN + 0.140), 0.004)], 8)], 0.004, 1, 0.5), grey, bone="head")
     for z in (0.172, 0.188):
         m.decal(tree, stroke([(-0.030, CHIN + z), (0.0, CHIN + z + 0.003), (0.030, CHIN + z)], [0.0004, 0.0008, 0.0004]), shade, 0, 0.0020)
-    arms(m, b, skin, False)
+    arms(m, b, skin, False, sleeve=0.72)
     legs(m, b, rgb("3a3640"), rgb("3a2c28"), 0.020, 0.23)
     paint = lambda p: ash if p.y < 0.03 and p.z > 1.08 and abs(p.x + 0.050 - (0.165 - (p.z - 1.06) * 0.44)) < 0.014 else rgb("26305c") if p.z < 0.45 else indigo
     coat(m, b, paint, 0.022, 1.02, 1.45, [(1.10, 0.168, 0.140, 0), (0.92, 0.206, 0.166, 0), (0.66, 0.234, 0.190, 0.004), (0.38, 0.252, 0.208, 0.008)], to=0.72, sleeve=indigo, cuff=ash, band=0.04, loose=0.016,
@@ -965,7 +992,7 @@ def export(name, out_dir):
     me.polygons.foreach_set("use_smooth", [True] * len(m.f))
     col = me.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
     for poly, c, keep in zip(me.polygons, m.c, m.k):
-        c = c[:3] + (1.0 if keep else 0.5,)
+        c = c[:3] + (keep,)
         for i in poly.loop_indices:
             col.data[i].color_srgb = c
     me.color_attributes.active_color = col
@@ -978,6 +1005,7 @@ def export(name, out_dir):
     ob.parent = arm_ob
     ob.modifiers.new("rig", "ARMATURE").object = arm_ob
     me.update()
+    me.normals_split_custom_set_from_vertices([n if n else v.normal for n, v in zip(m.n, me.vertices)])
     path_out = os.path.join(out_dir, name + ".glb")
     save(path_out)
     tris = sum(len(f) - 2 for f in m.f)

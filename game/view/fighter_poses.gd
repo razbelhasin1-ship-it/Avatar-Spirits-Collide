@@ -163,7 +163,7 @@ const VICTORIES := {
 	"hesta": [[0.4, {hl = Vector3(0.12, 1.30, 0.38), hr = Vector3(-0.12, 1.24, 0.38), yaw = 0.0, hip = Vector3(0, -0.04, 0), lean = 0.04}], [0.8, {hl = Vector3(0.44, 1.78, 0.14), hr = Vector3(-0.36, 1.06, 0.18), yaw = 0.1, hip = Vector3(0, 0, 0), lean = -0.06}]],
 	"aldous": [[0.5, {hl = Vector3(0.05, 1.22, 0.32), hr = Vector3(-0.05, 1.20, 0.34), yaw = 0.0, hip = Vector3(0, 0, 0), lean = 0.0}], [1.2, {hl = Vector3(0.05, 1.10, 0.38), hr = Vector3(-0.05, 1.08, 0.40), yaw = 0.0, hip = Vector3(0, -0.04, -0.06), lean = 0.52}]],
 	"corin": [[0.5, {hr = Vector3(-0.12, 1.12, 0.46), hl = Vector3(0.30, 1.04, 0.06), spin = 7.2, yaw = 0.1, hip = Vector3(0, 0, 0), lean = 0.0}], [0.9, {hr = Vector3(-0.30, 1.30, 0.14), hl = Vector3(0.24, 1.44, -0.02), spin = 12.566, yaw = 0.2, hip = Vector3(0.02, 0, 0), lean = -0.06}]],
-	"juno": [[0.3, {hl = Vector3(0.20, 1.10, 0.28), hr = Vector3(-0.24, 1.16, 0.10), yaw = -0.4, hip = Vector3(0, -0.08, 0), lean = 0.05}], [0.6, {hl = Vector3(0.22, 1.04, 0.22), hr = Vector3(-0.16, 1.80, 0.16), yaw = 0.15, hip = Vector3(0, 0, 0), lean = -0.08}]],
+	"juno": [[0.3, {hl = Vector3(0.20, 1.10, 0.28), hr = Vector3(-0.24, 1.16, 0.10), yaw = -0.4, hip = Vector3(0, -0.08, 0), lean = 0.05}], [0.6, {hl = Vector3(0.22, 1.04, 0.22), hr = Vector3(-0.36, 1.76, 0.12), yaw = 0.15, hip = Vector3(0, 0, 0), lean = -0.08}]],
 }
 
 

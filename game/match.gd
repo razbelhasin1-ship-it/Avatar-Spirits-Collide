@@ -24,6 +24,7 @@ const DebugView := preload("res://ui/debug_view.gd")
 
 const OPENING_TICKS := 216  ## First round: establishing view and ready motions.
 const INTRO_TICKS := 78
+const REMATCH_TICKS := 104
 const BREAK_TICKS := 170
 const HEAVY := 65.0
 const HINTS := {
@@ -56,6 +57,7 @@ var overlay: DebugView
 var flow: Flow = Flow.INTRO
 var flow_ticks := 0
 var intro_length := OPENING_TICKS
+var held := false  ## Built and drawn, but not started: the loading card is still up.
 
 var _before: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _cpu_last: Dictionary = {}
@@ -65,6 +67,7 @@ var _shown: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _winner := -1
 var _cheered := false
 var _skipped := false
+var _opened := false  ## The long opening plays once. A rematch goes straight to the ready motions.
 var _guarded := 0  ## Attacks of ours the rival has blocked in a row.
 
 
@@ -140,7 +143,9 @@ func _new_round() -> void:
 	Engine.time_scale = 1.0
 	flow = Flow.INTRO
 	flow_ticks = 0
-	intro_length = OPENING_TICKS if duel.round_index == 1 and duel.wins == [0, 0] else INTRO_TICKS
+	var fresh := duel.round_index == 1 and duel.wins == [0, 0]
+	intro_length = OPENING_TICKS if fresh and not _opened else REMATCH_TICKS if fresh else INTRO_TICKS
+	_opened = true
 	_winner = -1
 	_skipped = false
 	_cheered = false
@@ -173,6 +178,8 @@ func skip_intro() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if held:
+		return
 	flow_ticks += 1
 	ticked.emit()
 	match flow:
@@ -184,6 +191,9 @@ func _physics_process(_delta: float) -> void:
 				elif flow_ticks == 128:
 					animators[1].enter()
 					hud.introduce(1)
+			elif intro_length == REMATCH_TICKS and flow_ticks == 3:
+				for a in animators:
+					a.enter()
 			if flow_ticks >= intro_length:
 				_begin()
 		Flow.FIGHT:

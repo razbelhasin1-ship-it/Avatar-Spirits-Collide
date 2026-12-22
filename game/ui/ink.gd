@@ -11,6 +11,7 @@ const FADED := Color("6d5e5a")
 const SEAL := Color("a8382f")
 
 static var _theme: Theme
+static var press_sound := Callable()  ## Set by the app: called with "tap" or "confirm".
 
 
 static func box(fill: Color, line := Color(0, 0, 0, 0), width := 0, pad := Vector2(26, 12)) -> StyleBoxFlat:
@@ -86,6 +87,9 @@ static func button(text: String, action: Callable, strong := false, size := 32) 
 		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 			b.add_theme_color_override(state, PAPER)
 		b.add_theme_font_override("font", SERIF)
+	b.pressed.connect(func() -> void:
+		if press_sound.is_valid():
+			press_sound.call("confirm" if strong else "tap"))
 	b.pressed.connect(action)
 	return b
 

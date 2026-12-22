@@ -18,6 +18,7 @@ var power := 0.0
 var spent := false
 var opacity := 0.85
 var shown := true
+var stick_shown := true
 
 var _margin := Vector4.ZERO
 var _time := 0.0
@@ -86,12 +87,13 @@ func _draw() -> void:
 	var k := model.ui_scale
 	var reach := Model.STICK_RADIUS * k
 	var base := model.stick_origin if model.stick_down else Vector2(_margin.x + 210, model.size.y - _margin.w - 180)
-	draw_circle(base, reach, Color(ink, 0.32 * opacity))
-	draw_arc(base, reach, 0, TAU, 56, Color(paper, 0.50 * opacity), 3.0, true)
-	for i in 4:
-		var d := Vector2.from_angle(PI / 2 * i)
-		draw_line(base + d * reach * 0.80, base + d * reach * 0.94, Color(paper, 0.55 * opacity), 4.0, true)
-	draw_circle(base + model.stick * reach, 42.0 * k, Color(paper, 0.62 * opacity))
+	if stick_shown:
+		draw_circle(base, reach, Color(ink, 0.32 * opacity))
+		draw_arc(base, reach, 0, TAU, 56, Color(paper, 0.50 * opacity), 3.0, true)
+		for i in 4:
+			var d := Vector2.from_angle(PI / 2 * i)
+			draw_line(base + d * reach * 0.80, base + d * reach * 0.94, Color(paper, 0.55 * opacity), 4.0, true)
+		draw_circle(base + model.stick * reach, 42.0 * k, Color(paper, 0.62 * opacity))
 	if model.sliding >= 0:
 		var tint: Color = Glyphs.COLORS[model.sliding]
 		draw_line(model.glyphs[model.sliding].get_center(), model.slide_at, Color(tint, 0.75), 16.0 * k, true)

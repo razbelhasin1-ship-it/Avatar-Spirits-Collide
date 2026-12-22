@@ -16,6 +16,16 @@ vec3 second_palette(vec3 c) {
 	return clamp(mix(turned, turned * vec3(0.62, 0.70, 0.86), smoothstep(0.35, 0.8, light)), 0.0, 1.0);
 }
 
+// Cloth over the legs carries a quarter alpha. It wins against anything up to a hand's breadth in front of it,
+// so a bent knee does not pierce the hem.
+void vertex() {
+	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 clip = PROJECTION_MATRIX * view;
+	vec4 nearer = PROJECTION_MATRIX * (view + vec4(0.0, 0.0, 0.075 * step(COLOR.a, 0.4), 0.0));
+	clip.z = nearer.z / nearer.w * clip.w;
+	POSITION = clip;
+}
+
 void fragment() {
 	vec3 base = mix(COLOR.rgb, second_palette(COLOR.rgb), swap * step(COLOR.a, 0.75));
 	ALBEDO = mix(base, vec3(1.0), flash);
