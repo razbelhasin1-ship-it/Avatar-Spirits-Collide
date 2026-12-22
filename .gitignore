@@ -1,0 +1,5 @@
+game/.godot/
+build/
+*.apk
+*.keystore
+*.blend1
