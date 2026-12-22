@@ -480,7 +480,7 @@ def corin():
         for i in range(3):
             x, z = (0.036 + i * 0.011) * k, CHIN + 0.094 + i * 0.005
             m.decal(tree, stroke([(x, z), (x + 0.007 * k, z - 0.013), (x + 0.004 * k, z - 0.024 + i * 0.003)], [0.0006, 0.0024, 0.0005]), mark, 2, 0.0022)
-    m.add(fuse([torso(b, 0.0, 1.10)] + [arm(b, k, 0, 0.30) for k in (1, -1)], 0.011, 8, 0.30), skin)
+    m.add(fuse([arm(b, k, 0, 0.30) for k in (1, -1)], 0.011, 8, 0.30), skin)
     arms = m.tree()
     for k in (1, -1):
         side = "l" if k > 0 else "r"
@@ -565,7 +565,7 @@ def start(b, skin, spec, hair=None, line=0.104):
 
 def arms(m, b, skin, fist, glove=None, sleeve=0.0):
     """Bare arms. Under a long `sleeve` (a fraction of the arm) there is no skin that could show through a fold."""
-    under = [torso(b, 0.0, 1.35)] + [arm(b, k, 0.0, sleeve - 0.10) for k in (1, -1)] if sleeve else [torso(b, 0.0, 1.10)] + [arm(b, k) for k in (1, -1)]
+    under = [torso(b, 0.0, 1.35)] + [arm(b, k, 0.0, sleeve - 0.10) for k in (1, -1)] if sleeve else [torso(b, 0.0, 1.34)] + [arm(b, k) for k in (1, -1)]
     m.add(fuse(under, 0.011, 8, 0.28), skin)
     for k in (1, -1):
         m.add(fuse(hand(b, k, fist), 0.0060, 4, 0.42), glove or skin, bone="hand_" + ("l" if k > 0 else "r"))
@@ -823,17 +823,17 @@ def bram():
 
 
 def hesta():
-    """Quarry mistress: very tall, rust and bone leathers, plaited crown, stone-dust stripe."""
+    """Quarry mistress: very tall, rust and bone leathers, plaited crown, red-clay stripe."""
     b = dict(shoulder=1.12, chest=1.06, waist=0.98, hip=1.06, limb=1.06, arm_len=1.08, jaw=1.06, face=1.00, nose=1.10)
     skin, shade, rust, bone_c, hair = rgb("d8a98a"), rgb("a2705a"), rgb("9a4a2c"), rgb("e6dcc6"), rgb("b98a4e")
     rig, m, tree = start(b, skin, dict(iris=rgb("6c7a4a"), brow=rgb("86602f"), lip=rgb("9a5044"), shade=shade, stern=1.3), hair)
-    m.decal(tree, stroke([(-0.060, CHIN + 0.098), (-0.020, CHIN + 0.101), (0.020, CHIN + 0.101), (0.060, CHIN + 0.098)], [0.0014, 0.0046, 0.0046, 0.0014]), bone_c, 0, 0.0018)
+    m.decal(tree, stroke([(-0.060, CHIN + 0.098), (-0.020, CHIN + 0.101), (0.020, CHIN + 0.101), (0.060, CHIN + 0.098)], [0.0014, 0.0046, 0.0046, 0.0014]), rgb("a4532f"), 0, 0.0018)
     m.add(fuse([crop(b, 0.007)] + plait(9, (0.083, 0.100), 0.007, 0.0125), 0.0060, 1, 0.45), hair, bone="head")
     arms(m, b, skin, True)
-    paint = lambda p: bone_c if (p.y < 0 and abs(p.x) < 0.052) or p.z > 1.415 else rust
-    coat(m, b, paint, 0.018, 1.02, 1.45, to=0.24, sleeve=rust, loose=0.002, cuts=[((0.052 * k, 0, 0), X) for k in (1, -1)] + [((0, 0, 0), Y), ((0, 0, 1.415), Z)])
+    paint = lambda p: bone_c if (p.y < 0 and abs(p.x) < 0.052) or p.z > 1.415 and abs(p.x) < 0.115 else rust
+    coat(m, b, paint, 0.018, 1.02, 1.45, to=0.24, sleeve=rust, loose=0.002, cuts=[((x * k, 0, 0), X) for k in (1, -1) for x in (0.052, 0.115)] + [((0, 0, 0), Y), ((0, 0, 1.415), Z)])
     for k in (1, -1):
-        m.add(fuse([ball((0.186 * b["shoulder"] * k, 0.004, 1.424), 0.100, 0.098, 0.064, 14)], 0.009, 3, 0.5), lambda p: bone_c if p.z < 1.412 else rust, allow=("clavicle", "upperarm"), cuts=[((0, 0, 1.412), Z)])
+        m.add(fuse([ball((0.186 * b["shoulder"] * k, 0.004, 1.426), 0.108, 0.106, 0.078, 14)], 0.009, 3, 0.5), rust, allow=("clavicle", "upperarm"))
         m.add(fuse([arm(b, k, 0.014, 0.56, 0.96)], 0.009, 3, 0.36), rust, allow=("forearm", "hand"))
         for t in (0.60, 0.88):
             m.add(fuse([arm(b, k, 0.019, t, t + 0.026)], 0.007, 2, 0.36), bone_c, allow=("forearm",))

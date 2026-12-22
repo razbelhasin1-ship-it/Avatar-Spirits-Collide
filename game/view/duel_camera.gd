@@ -62,10 +62,10 @@ func establish(a: Vector3, b: Vector3, tick: float) -> void:
 	focus = shot[0]
 
 
-## Close view of the winner. `side` keeps the shot on the half of the court we already look from.
-func feature(at: Vector3, facing: Vector2, delta: float) -> void:
+## Close view of the winner, from slightly to one side. `fallen` points at the other fighter, who should not fill the lens.
+func feature(at: Vector3, facing: Vector2, fallen: Vector2, delta: float) -> void:
 	var want := atan2(facing.x, facing.y)
-	want += 0.42 if angle_difference(want, _yaw) > 0.0 else -0.42
+	want += 0.42 if angle_difference(want, atan2(fallen.x, fallen.y)) < 0.0 else -0.42
 	var k := 1.0 - exp(-2.6 * delta)
 	_yaw = lerp_angle(_yaw, want, k)
 	_mid = _mid.lerp(at + Vector3(0, 1.05, 0), k)

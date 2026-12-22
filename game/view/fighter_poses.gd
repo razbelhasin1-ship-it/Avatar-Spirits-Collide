@@ -94,6 +94,27 @@ const ARRIVE: Array = [
 	{yaw = 0.20, hip = Vector3(0, -0.06, 0.05), hl = Vector3(0.10, 0.02, 0.14), hr = Vector3(-0.10, 0.06, 0.16)},
 	{lean = 0.12, hip = Vector3(0, -0.16, 0), hl = Vector3(0.08, -0.20, 0.04), hr = Vector3(-0.08, -0.20, 0.04)},
 	{yaw = -0.25, hip = Vector3(0, -0.05, 0.10), hl = Vector3(0, 0.06, 0.26), hr = Vector3(0.06, -0.04, -0.14)}]
+## What happens between leaving and arriving, one entry for each of the twelve changes: BRIDGE[from][to].
+const BRIDGE: Array = [
+	[{},  # Air to water: the high hand sinks and rolls inward.
+		{hl = Vector3(-0.04, -0.14, 0.12), hr = Vector3(0.10, -0.06, 0.14), roll = -0.08},
+		# Air to earth: rises on the toes, then stamps.
+		{hip = Vector3(0, 0.05, 0), fr = Vector3(0, 0.18, 0.02), hl = Vector3(0.12, 0.18, 0), hr = Vector3(-0.12, 0.18, 0)},
+		# Air to fire: the circle tightens into a coil.
+		{yaw = 0.35, hl = Vector3(-0.14, -0.06, -0.10), hr = Vector3(0.12, -0.10, 0.12)}],
+	[{hl = Vector3(0.16, 0.20, -0.02), hr = Vector3(-0.16, 0.12, -0.04), hip = Vector3(0, 0.05, 0), lean = -0.08},  # Water to air: both hands float up and apart.
+		{},  # Water to earth: gathers, then presses both palms down.
+		{hl = Vector3(-0.08, -0.04, 0.18), hr = Vector3(0.08, -0.04, 0.18), hip = Vector3(0, -0.08, 0), lean = 0.10},
+		# Water to fire: the wave wraps the waist and leaves from the rear shoulder.
+		{yaw = 0.40, hl = Vector3(0.02, -0.08, 0.10), hr = Vector3(-0.12, 0.12, -0.18)}],
+	[{roll = 0.16, hl = Vector3(0.20, 0.14, 0), hr = Vector3(-0.04, 0.22, 0.10), fl = Vector3(0.08, 0.05, 0.06)},  # Earth to air: one foot slides free, the arms open.
+		{hip = Vector3(0, 0.05, -0.12), lean = -0.10, hl = Vector3(0.06, 0.10, 0.10), hr = Vector3(-0.06, -0.06, 0.16)},  # Earth to water: the weight melts backward.
+		{},  # Earth to fire: a fist recoils while the other guards.
+		{hip = Vector3(0, 0.04, 0.10), yaw = -0.25, hl = Vector3(0, 0.12, 0.18), hr = Vector3(-0.05, 0.04, -0.22)}],
+	[{yaw = -0.35, roll = -0.14, hl = Vector3(0.18, 0.12, -0.06), hr = Vector3(-0.18, 0.16, 0)},  # Fire to air: lets go, arms swinging wide.
+		{hip = Vector3(0, -0.08, -0.04), lean = 0.10, hl = Vector3(0.04, -0.16, 0.08), hr = Vector3(-0.04, -0.14, 0.12)},  # Fire to water: breathes out and sinks.
+		{fl = Vector3(0, 0.20, 0.05), hip = Vector3(0, 0.03, 0), hl = Vector3(0.05, 0.16, -0.10), hr = Vector3(-0.05, 0.12, -0.08)},  # Fire to earth: the front foot lifts and stamps.
+		{}]]
 
 ## Signature moves: [tick, pose, true on contact]. Ticks match the move data.
 const SIGNATURES := {
@@ -150,6 +171,12 @@ const ENTRANCES := {
 	"corin": [[0.25, {hr = Vector3(-0.14, 1.22, 0.42), hl = Vector3(0.30, 1.04, 0.12), spin = 2.0, hip = Vector3(0, 0, 0), yaw = 0.0}], [0.65, {hr = Vector3(0.02, 1.26, 0.44), hl = Vector3(0.34, 1.10, 0.10), spin = 8.2, hip = Vector3(0, 0, 0), yaw = 0.35}], [1.05, {hr = Vector3(-0.16, 1.20, 0.40), hl = Vector3(0.16, 1.30, 0.40), spin = 12.566, hip = Vector3(0, -0.03, 0), yaw = -0.2}]],
 	"juno": [[0.25, {hl = Vector3(0.18, 1.26, 0.32), hr = Vector3(-0.18, 1.26, 0.32), yaw = 0.0, hip = Vector3(0, -0.02, 0)}], [0.38, {hl = Vector3(0.05, 1.26, 0.38), hr = Vector3(-0.05, 1.26, 0.38), yaw = 0.0, hip = Vector3(0, -0.04, 0)}], [0.60, {hl = Vector3(0.20, 1.28, 0.30), hr = Vector3(-0.20, 1.28, 0.30), yaw = 0.0, roll = 0.10, hip = Vector3(0, -0.02, 0)}], [0.75, {hl = Vector3(0.05, 1.26, 0.38), hr = Vector3(-0.05, 1.26, 0.38), yaw = 0.0, roll = -0.08, hip = Vector3(0, -0.05, 0)}]],
 }
+
+## Beaten on time rather than knocked out: sinks onto one knee, head low. A staff becomes something to lean on.
+const CONCEDE := [[0.45, {hip = Vector3(0, -0.22, 0.02), lean = 0.34, yaw = 0.10, roll = 0.0, hl = Vector3(0.24, 0.86, 0.34), hr = Vector3(-0.26, 0.80, 0.14), fl = Vector3(0.15, 0, 0.26), fr = Vector3(-0.14, 0, -0.30)}],
+	[1.1, {hip = Vector3(0, -0.46, -0.02), lean = 0.58, yaw = 0.14, roll = 0.04, hl = Vector3(0.20, 0.60, 0.40), hr = Vector3(-0.20, 0.42, 0.12), fl = Vector3(0.15, 0, 0.30), fr = Vector3(-0.14, 0, -0.38)}]]
+const CONCEDE_STAFF := [[0.45, {hip = Vector3(0, -0.20, 0.02), lean = 0.28, yaw = 0.05, roll = 0.0, hl = Vector3(0.02, 1.24, 0.40), hr = Vector3(0.0, 0.72, 0.40), fl = Vector3(0.15, 0, 0.22), fr = Vector3(-0.14, 0, -0.30)}],
+	[1.1, {hip = Vector3(0, -0.44, -0.02), lean = 0.50, yaw = 0.05, roll = 0.03, hl = Vector3(0.02, 1.02, 0.42), hr = Vector3(0.0, 0.52, 0.42), fl = Vector3(0.17, 0, 0.26), fr = Vector3(-0.14, 0, -0.38)}]]
 
 const EASY_FEET := {fl = Vector3(0.12, 0, 0.05), fr = Vector3(-0.12, 0, -0.04)}
 ## Victory gestures. The last pose is held.

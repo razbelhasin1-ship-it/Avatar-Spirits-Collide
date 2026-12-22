@@ -1,6 +1,7 @@
 extends SceneTree
 ## Renders a grid of poses for every fighter in one image.
-## -- OUT_DIR stance|signature|enter|win|elements [fighter ...]
+## -- OUT_DIR stance|signature|enter|win|elements|alt|glow [fighter ...]
+## alt: second colours from the front and back, then the first. glow: head and shoulders in the ultimate state.
 
 const FighterView := preload("res://view/fighter_view.gd")
 const Poses := preload("res://view/fighter_poses.gd")
@@ -41,6 +42,8 @@ func _frames(id: String) -> Array:
 			return (Poses.ENTRANCES[id] as Array).map(func(k: Array) -> Dictionary: return Poses.with(own, k[1]))
 		"win":
 			return (Poses.VICTORIES[id] as Array).map(func(k: Array) -> Dictionary: return Poses.with(Poses.with(own, Poses.EASY_FEET), k[1]))
+		"alt", "glow":
+			return [own, own, own]
 		"elements":
 			return [0, 1, 2, 3].map(func(e: int) -> Dictionary: return Poses.personal(e, id))
 	return [own, Poses.with(own, Poses.GUARD), Poses.with(own, Poses.HIT_HIGH), Poses.with(own, Poses.CROUCH)]
@@ -58,14 +61,20 @@ func _build() -> void:
 		for i in frames.size():
 			var view := FighterView.new()
 			root.add_child(view)
+			spec = Roster.spec(ids[n]).duplicate()
+			spec.alt = mode == "alt" and i < 2
 			view.setup((load("res://assets/fighters/%s.glb" % ids[n]) as PackedScene).instantiate(), spec)
 			view.position = Vector3(x, -2.35 * floorf(float(n) / columns), 0)
 			view.rotation.y = 0.75
 			view.guard_open = 1.0 if i > 0 else 0.0
 			view._fan = view.guard_open
 			view.apply_pose(frames[i])
-			view.set_power(1.0 if mode == "win" else 0.0)
-			x += 1.45
+			view.set_power(1.0 if mode in ["win", "glow"] else 0.0)
+			if mode == "alt" and i == 1:
+				view.rotation.y += PI
+			if mode == "glow":
+				view.rotation.y = [0.65, 1.25, -0.25][i]
+			x += 0.95 if mode == "glow" else 1.45
 		x += 0.35
 		widest = maxf(widest, x)
 	var rows := ceilf(float(ids.size()) / columns)
@@ -73,6 +82,9 @@ func _build() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = maxf(rows * 2.4, (widest + 0.4) * root.size.y / root.size.x)
 	cam.position = Vector3(widest * 0.5 - 0.9, 0.95 - (rows - 1.0) * 1.175, 12)
+	if mode == "glow":
+		cam.size = 2.85 * root.size.y / root.size.x
+		cam.position = Vector3(0.95, 1.42 * float(Roster.spec(ids[0]).height), 12)
 	root.add_child(cam)
 	cam.make_current()
 	for i in 4:

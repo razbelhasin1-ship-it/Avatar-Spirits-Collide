@@ -33,6 +33,7 @@ var _tag_time: Array[float] = [0.0, 0.0]
 var _wait: Array[float] = [0.0, 0.0]
 var _caption_left := 0.0
 var _caption_age := 0.0
+var _settled := -1.0  ## Seconds since the result moved down to the corner, out of the winner's way.
 var _hint_left := 0.0
 var _banner := ""
 var _banner_left := 0.0
@@ -73,11 +74,17 @@ func say(text: String, hold: float) -> void:
 	caption = text
 	_caption_left = hold
 	_caption_age = 0.0
+	_settled = -1.0
 	skip_visible = false
 	_banner_left = 0.0
 	_card = -1
 	if text == "Begin!":
 		_mark_left = 2.2
+
+
+## The match result leaves the middle of the frame for the lower left corner and stays there.
+func settle_caption() -> void:
+	_settled = 0.0
 
 
 ## Name card during a ready motion.
@@ -166,6 +173,8 @@ func _process(delta: float) -> void:
 		_tag_time[i] = maxf(0.0, _tag_time[i] - delta)
 	_caption_left = maxf(0.0, _caption_left - delta)
 	_caption_age += delta
+	if _settled >= 0.0:
+		_settled += delta
 	_banner_left = maxf(0.0, _banner_left - delta)
 	_hint_left = maxf(0.0, _hint_left - delta)
 	_mark_left = maxf(0.0, _mark_left - delta)
@@ -262,7 +271,16 @@ func _captions() -> void:
 	var w := size.x
 	if _banner_left > 0.0:
 		_text(Ink.SERIF, Vector2(0, size.y * 0.40), _banner, 64, Color(Ink.PAPER, minf(1.0, _banner_left * 3.0)), HORIZONTAL_ALIGNMENT_CENTER, w, 12)
-	if _caption_left > 0.0:
+	if _settled >= 0.0:
+		var out := clampf(1.0 - _settled * 5.0, 0.0, 1.0)
+		if out > 0.0:
+			_text(Ink.SERIF, Vector2(0, size.y * 0.40), caption, 104, Color(Ink.PAPER, out), HORIZONTAL_ALIGNMENT_CENTER, w, 18)
+		var k := clampf(_settled * 3.0 - 0.6, 0.0, 1.0)
+		var cut := caption.find(" win")
+		var x := _margin.x + 60.0 - 40.0 * (1.0 - k)
+		_text(Ink.SERIF, Vector2(x, size.y - 104), caption.left(cut), 92, Color(Ink.PAPER, k), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14)
+		_text(Ink.SERIF, Vector2(x, size.y - 50), caption.substr(cut + 1), 46, Color(Ink.PAPER, k), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10)
+	elif _caption_left > 0.0:
 		var appear := clampf(_caption_age / 0.12, 0.0, 1.0)
 		var tall := int(lerpf(128.0, 104.0, appear))
 		_text(Ink.SERIF, Vector2(0, size.y * 0.40), caption, tall, Color(Ink.PAPER, appear * minf(1.0, _caption_left * 3.0)), HORIZONTAL_ALIGNMENT_CENTER, w, 18)

@@ -55,6 +55,11 @@ func celebrate() -> void:
 	play(Poses.VICTORIES.get(who, []), true)
 
 
+## Loses on time: goes down on one knee and stays there.
+func concede(staff: bool) -> void:
+	play(Poses.CONCEDE_STAFF if staff else Poses.CONCEDE, true)
+
+
 func reset() -> void:
 	won = false
 	out = false
@@ -127,6 +132,7 @@ func update(f: Fighter, view: FighterView, delta: float, fraction: float, sim_ti
 			target = _locomotion(f, stance, delta)
 			if _change < 1.0:
 				target = Poses.add(target, Poses.LEAVE[_left], sin(PI * clampf(_change * 1.8, 0.0, 1.0)))
+				target = Poses.add(target, Poses.BRIDGE[_left][_element], sin(PI * clampf(_change * 1.3 - 0.15, 0.0, 1.0)))
 				target = Poses.add(target, Poses.ARRIVE[_element], sin(PI * clampf(_change * 1.6 - 0.6, 0.0, 1.0)))
 				rate = 24.0
 	if out:

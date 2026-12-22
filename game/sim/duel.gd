@@ -153,6 +153,43 @@ func step(inputs: Array) -> void:
 	_check_round_end()
 
 
+## After the decision both bodies finish what they were doing. Nothing can connect any more.
+func wind_down() -> void:
+	events.clear()
+	if phase not in [Phase.ROUND_END, Phase.MATCH_END]:
+		return
+	if freeze > 0:
+		freeze -= 1
+		return
+	sim_tick += 1
+	for i in 2:
+		var f := fighters[i]
+		f.clear_input()
+		f.t += 1
+		match f.state:
+			Fighter.State.ATTACK:
+				f.mtick += 1
+				if f.mtick >= Moves.total_ticks(f.move):
+					f.to_neutral()
+			Fighter.State.AIRBORNE, Fighter.State.AIR_RECOVER, Fighter.State.NEUTRAL:
+				pass
+			Fighter.State.KNOCKDOWN:
+				if f.t >= 30:
+					f.set_state(Fighter.State.RISE)
+			_:
+				if f.t >= 14:
+					f.to_neutral()
+		_physics(f, fighters[1 - i])
+	_separate()
+	for p in projectiles:
+		p.front = float(p.front) + float(p.move.speed) * TICK
+		p.life -= 1
+	projectiles = projectiles.filter(func(p: Dictionary) -> bool: return int(p.life) > 0 and beyond(_travel(p, 0.0)) == Vector2.ZERO)
+	for b in barriers:
+		b.life -= 1
+	barriers = barriers.filter(func(b: Dictionary) -> bool: return int(b.life) > 0)
+
+
 func _emit(type: String, who: int, extra: Dictionary = {}) -> void:
 	var e: Dictionary = {"type": type, "who": who, "tick": sim_tick}
 	e.merge(extra)
@@ -548,7 +585,7 @@ func _apply(c: Dictionary) -> void:
 		"deflect":
 			a.to_neutral()
 			a.set_state(Fighter.State.HITSTUN)
-			a.stun = 26
+			a.stun = 38
 			a.slide = Vector2(-aim.y, aim.x) * 0.4
 			d.contact_hit = true
 			d.contact_tick = d.mtick
@@ -614,9 +651,10 @@ func _apply_hit(a: Fighter, d: Fighter, m: Dictionary, id: String, aim: Vector2,
 			d.vy = 2.6
 	else:
 		d.set_state(Fighter.State.HITSTUN)
-		if float(m.pull_to) > 0.0:
-			d.reel_ticks = 14
-			d.slide = Vector2.ZERO
+	if float(m.pull_to) > 0.0:
+		d.reel_ticks = 14
+		d.reel_to = float(m.pull_to)
+		d.slide = Vector2.ZERO
 	d.stun = maxi(1, stun)
 	_gain(a, damage * (0.11 if a.last_hit_element in [-1, int(m.element)] else 0.17))
 	_gain(d, damage * 0.05)
@@ -652,7 +690,7 @@ func _thrown(f: Fighter, opp: Fighter) -> void:
 func _physics(f: Fighter, opp: Fighter) -> void:
 	if f.reel_ticks > 0:
 		var out := (f.planar() - opp.planar()).normalized()
-		var goal := opp.planar() + out * minf(1.35, opp.planar().distance_to(f.planar()))
+		var goal := opp.planar() + out * minf(f.reel_to, opp.planar().distance_to(f.planar()))
 		_shift(f, (goal - f.planar()) / float(f.reel_ticks))
 		f.reel_ticks -= 1
 	if f.slide.length_squared() > 0.000001:
@@ -711,6 +749,8 @@ func _check_round_end() -> void:
 	var b := fighters[1].health / Fighter.MAX_HEALTH
 	last_winner = -1 if is_equal_approx(a, b) else (0 if a > b else 1)
 	phase = Phase.ROUND_END
+	for f in fighters:
+		f.power_ticks = 0
 	if last_winner >= 0:
 		wins[last_winner] += 1
 		if wins[last_winner] >= 2:

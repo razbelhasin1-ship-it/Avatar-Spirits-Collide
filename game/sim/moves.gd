@@ -117,9 +117,9 @@ static func _signature(who: String, element: int, title: String, props: Dictiona
 	m["who"] = who
 
 
-static func _high(startup: int, reach: float, damage: float, chain: String) -> Dictionary:
-	return {"height": Height.HIGH, "startup": startup, "reach": reach, "damage": damage,
-		"lo": 1.2, "hi": 1.6, "recovery": 14, "stun": 18, "chain": chain, "hitstop": 4}
+static func _high(startup: int, reach: float, damage: float, chain: String, stun := 20) -> Dictionary:
+	return {"height": Height.HIGH, "startup": startup, "reach": reach, "damage": damage, "advance": 0.3,
+		"lo": 1.2, "hi": 1.6, "recovery": 14, "stun": stun, "chain": chain, "hitstop": 4, "push": 0.4}
 
 
 static func _low(startup: int, reach: float, damage: float) -> Dictionary:
@@ -154,7 +154,7 @@ static func _build() -> void:
 		"stages": [{"height": Height.HIGH, "lo": 1.1, "hi": 1.6, "damage": 28.0, "stun": 18, "push": 0.2}, {"damage": 32.0, "stun": 20, "push": 0.2}, {"damage": 84.0, "reach": 2.0, "stun": 26, "push": 2.4, "blockstun": 17, "hitstop": 10}]})
 	# WATER: yield, draw in, return.
 	_add(WATER, "L", "Cuff Lash", _high(10, 1.5, 30.0, "water.L2"))
-	_add(WATER, "L2", "Backhand Return", {"startup": 12, "reach": 1.7, "damage": 40.0, "stun": 19})
+	_add(WATER, "L2", "Backhand Return", {"startup": 12, "advance": 0.35, "reach": 1.7, "damage": 40.0, "stun": 19})
 	_add(WATER, "RL", "Ankle Wash", _low(15, 1.8, 45.0))
 	_add(WATER, "H", "Folding Crest", {"startup": 20, "reach": 2.0, "damage": 85.0, "recovery": 27, "stun": 22, "blockstun": 15, "push": 1.2, "hitstop": 8})
 	_add(WATER, "FH", "Frozen Lip", _launcher(19, 1.8, 70.0, 5.2, 32))
@@ -164,8 +164,8 @@ static func _build() -> void:
 	_add(WATER, "RB", "Guiding Palm", {"kind": Kind.DEFLECT, "startup": 4, "active": 12, "recovery": 26, "damage": 0.0, "follow": 4})
 	_add(WATER, "BX", "Tsunami", {"kind": Kind.PROJECTILE, "startup": 30, "speed": 8.0, "muzzle": 1.0, "life": 75, "half": 1.3, "damage": 140.0, "recovery": 36, "stun": 28, "blockstun": 20, "push": 3.0, "block_push": 2.4, "lo": 0.0, "hi": 2.0, "knockdown": true, "hitstop": 10})
 	# EARTH: settle, root, release.
-	_add(EARTH, "L", "Stone Forearm", _high(12, 1.4, 38.0, "earth.L2"))
-	_add(EARTH, "L2", "Rooted Palm", {"startup": 14, "reach": 1.6, "damage": 52.0, "stun": 20, "push": 0.9})
+	_add(EARTH, "L", "Stone Forearm", _high(12, 1.4, 38.0, "earth.L2", 23))
+	_add(EARTH, "L2", "Rooted Palm", {"startup": 14, "advance": 0.35, "reach": 1.6, "damage": 52.0, "stun": 20, "push": 0.9})
 	_add(EARTH, "RL", "Low Seam", _low(20, 3.0, 55.0))
 	_add(EARTH, "H", "Shoulder Slab", {"startup": 22, "reach": 2.4, "damage": 110.0, "recovery": 31, "stun": 24, "blockstun": 17, "push": 2.0, "hitstop": 10})
 	_add(EARTH, "FH", "Rising Shelf", _launcher(18, 1.9, 80.0, 5.2, 34))
@@ -176,18 +176,18 @@ static func _build() -> void:
 	_add(EARTH, "BX", "Earthquake", {"kind": Kind.PROJECTILE, "startup": 28, "speed": 9.0, "muzzle": 0.8, "life": 65, "half": 0.6, "damage": 140.0, "recovery": 38, "launch": 5.0, "follow": 6, "link": 26, "blockstun": 19, "lo": 0.0, "hi": 0.9, "hitstop": 10})
 	# AIR: make space, turn the corner, redirect.
 	_add(AIR, "L", "Open Palm", _high(9, 1.5, 25.0, "air.L2"))
-	_add(AIR, "L2", "Turning Elbow", {"startup": 11, "reach": 1.5, "damage": 35.0, "stun": 18})
+	_add(AIR, "L2", "Turning Elbow", {"startup": 11, "advance": 0.35, "reach": 1.5, "damage": 35.0, "stun": 18})
 	_add(AIR, "RL", "Floor Spiral", _low(14, 1.7, 35.0))
 	_add(AIR, "H", "Twin Repulse", {"startup": 18, "reach": 2.1, "damage": 70.0, "recovery": 27, "stun": 20, "blockstun": 14, "push": 3.0, "hitstop": 7})
 	_add(AIR, "FH", "Rising Helix", _launcher(17, 1.7, 60.0, 5.5, 32))
 	_add(AIR, "RH", "Wide Crescent", _sweep(20, 2.9, 200.0, 50.0))
 	_add(AIR, "B", "Narrow Gust", {"kind": Kind.PROJECTILE, "startup": 12, "speed": 14.0, "muzzle": 1.6, "life": 45, "half": 0.16, "track": 5, "damage": 35.0, "recovery": 24, "stun": 16, "push": 2.4, "block_push": 1.0, "hold": true, "follow": 6, "link": 32, "lo": 0.7, "hi": 2.3})
 	_add(AIR, "FB", "Cutting Current", {"startup": 18, "reach": 1.7, "advance": 1.2, "lateral": 0.7, "damage": 60.0, "recovery": 25, "stun": 20})
-	_add(AIR, "RB", "Side Eddy", {"kind": Kind.SWEEP, "arc": 110.0, "startup": 14, "reach": 1.6, "lateral": 1.1, "damage": 40.0, "recovery": 22, "stun": 18})
+	_add(AIR, "RB", "Side Eddy", {"kind": Kind.SWEEP, "arc": 130.0, "startup": 14, "reach": 1.7, "lateral": 1.1, "advance": 0.5, "damage": 40.0, "recovery": 22, "stun": 19, "push": 0.1})
 	_add(AIR, "BX", "Hurricane", {"kind": Kind.PROJECTILE, "startup": 26, "speed": 4.5, "muzzle": 0.9, "life": 90, "half": 0.7, "damage": 130.0, "recovery": 35, "launch": 5.6, "follow": 6, "link": 26, "blockstun": 18, "lo": 0.0, "hi": 2.4, "hitstop": 9})
 	# FIRE: breathe, accelerate, recover.
 	_add(FIRE, "L", "Spark Jab", _high(9, 1.5, 34.0, "fire.L2"))
-	_add(FIRE, "L2", "Flash Cross", {"startup": 11, "reach": 1.7, "damage": 46.0, "stun": 19})
+	_add(FIRE, "L2", "Flash Cross", {"startup": 11, "advance": 0.35, "reach": 1.7, "damage": 46.0, "stun": 19})
 	_add(FIRE, "RL", "Heel Flare", _low(15, 1.8, 45.0))
 	_add(FIRE, "H", "Bright Roundhouse", {"height": Height.HIGH, "startup": 16, "reach": 2.1, "half": 0.3, "damage": 95.0, "recovery": 29, "stun": 24, "blockstun": 15, "push": 3.5, "knockdown": true, "lo": 1.1, "hi": 2.0, "hitstop": 9})
 	_add(FIRE, "FH", "Climbing Flame", _launcher(17, 1.8, 80.0, 5.4, 32))

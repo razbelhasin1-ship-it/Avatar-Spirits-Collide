@@ -159,10 +159,18 @@ func _defend(seen: Dictionary, gap: float, events: Array) -> void:
 	if straight and gap > 1.4 and rng.randf() < (0.75 if known else 0.45):
 		events.append({"type": "sidestep", "dir": 1 if rng.randf() < 0.5 else -1})
 		return
-	_guard = 18 + Moves.last_beat(m)
+	_guard = maxi(12, _until_contact(m, seen, gap) + Moves.last_beat(m) + int(m.active) + 6)
 	_crouch = int(m.height) == Moves.Height.LOW
 	if rng.randf() < 0.12 and not known:
 		_crouch = not _crouch
+
+
+## Its own estimate of the ticks left before a seen attack arrives.
+func _until_contact(m: Dictionary, seen: Dictionary, gap: float) -> int:
+	var left := int(m.startup) - int(seen.mtick) - int(level.delay)
+	if int(m.kind) == Moves.Kind.PROJECTILE:
+		left += int(maxf(0.0, gap - float(m.muzzle)) / float(m.speed) * 60.0)
+	return left
 
 
 ## A missed or blocked slow attack leaves time for a real answer.
@@ -206,7 +214,9 @@ func _best_link(me: Fighter, opp: Fighter) -> Array:
 		return ["H", Moves.EARTH, 1]
 	if me.move_id == "water.RB":
 		return ["H", Moves.EARTH, 0]
-	return ["L", Moves.FIRE, 0]
+	if String(me.move.chain) != "":
+		return ["L", me.element, 0]
+	return ["L", native, 0]
 
 
 func _stick_for_link() -> Vector2:

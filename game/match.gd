@@ -66,6 +66,8 @@ var _fall: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  ## Presentation-only v
 var _shown: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _winner := -1
 var _cheered := false
+var _result := ""  ## Words waiting for a knocked-out body to land.
+var _audience := Vector2.RIGHT  ## Where the winner turns for the last gesture: toward the camera.
 var _skipped := false
 var _opened := false  ## The long opening plays once. A rematch goes straight to the ready motions.
 var _guarded := 0  ## Attacks of ours the rival has blocked in a row.
@@ -147,6 +149,7 @@ func _new_round() -> void:
 	intro_length = OPENING_TICKS if fresh and not _opened else REMATCH_TICKS if fresh else INTRO_TICKS
 	_opened = true
 	_winner = -1
+	_result = ""
 	_skipped = false
 	_cheered = false
 	_guarded = 0
@@ -199,14 +202,24 @@ func _physics_process(_delta: float) -> void:
 		Flow.FIGHT:
 			_fight_tick()
 		Flow.BREAK:
+			_aftermath()
 			if flow_ticks >= BREAK_TICKS:
 				duel.next_round()
 				_new_round()
 		Flow.OVER:
+			_aftermath()
 			if flow_ticks == 60:
 				_cheer()
 			elif flow_ticks == 150:
 				match_over.emit(_winner)
+
+
+## The last movement runs out, and after a knockout the body lands before any words appear.
+func _aftermath() -> void:
+	duel.wind_down()
+	if flow_ticks == 34 and _result != "":
+		hud.say(_result, 99.0)
+		_result = ""
 
 
 ## The one round-start event: voice, caption, clock and controls all open here.
@@ -322,12 +335,17 @@ func _finish(winner: int, knocked_out: bool) -> void:
 			get_tree().create_timer(0.55, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
 	else:
 		sound.play("bell", Vector3.ZERO, -4.0)
+		if winner >= 0:
+			animators[1 - winner].concede(views[1 - winner].weapon.ends_with("staff"))
 	var title := "Even round"
 	if winner >= 0:
 		title = Roster.first_name(ids[winner]) + (" wins the match" if flow == Flow.OVER else " wins")
 		if ids[0] == ids[1]:
 			title = ("You win" if winner == 0 else "Rival wins") + (" the match" if flow == Flow.OVER else "")
-	hud.say(title, 99.0)
+	if knocked_out:
+		_result = title
+	else:
+		hud.say(title, 99.0)
 
 
 ## The winner's own gesture, once per match.
@@ -335,7 +353,10 @@ func _cheer() -> void:
 	if _cheered or _winner < 0:
 		return
 	_cheered = true
+	var lens := camera.global_position - _shown[_winner]
+	_audience = Vector2(lens.x, lens.z).normalized()
 	animators[_winner].celebrate()
+	hud.settle_caption()
 	sound.victory()
 
 
@@ -353,8 +374,8 @@ func _process(delta: float) -> void:
 		if duel.freeze > 0 and _flash[i] > 0.0 and flow == Flow.FIGHT:
 			at += Vector3(f.facing.x, 0, f.facing.y) * 0.025 * sin(duel.freeze * 2.9)
 		views[i].position = at
-		var yaw := atan2(f.facing.x, f.facing.y)
-		views[i].rotation.y = lerp_angle(views[i].rotation.y, yaw, 1.0 - exp(-24.0 * delta))
+		var way := _audience if _cheered and i == _winner else f.facing
+		views[i].rotation.y = lerp_angle(views[i].rotation.y, atan2(way.x, way.y), 1.0 - exp(-(24.0 if way == f.facing else 6.0) * delta))
 		animators[i].update(f, views[i], delta if duel.freeze == 0 or flow != Flow.FIGHT else 0.0, fraction, duel.sim_tick)
 		if animators[i].stepped and flow == Flow.FIGHT:
 			sound.footstep(at)
@@ -366,14 +387,15 @@ func _process(delta: float) -> void:
 	var me := duel.fighters[0]
 	controls.show_state(me.element, me.pending_element, 0.0 if me.power_used and me.power_ticks == 0 else me.meter, float(me.power_ticks) / Duel.POWER_TICKS, me.power_used)
 	var opening := flow == Flow.INTRO and intro_length == OPENING_TICKS and not _skipped and flow_ticks < intro_length - 26
-	hud.quiet = opening
+	hud.quiet = opening or (flow == Flow.OVER and flow_ticks > 60)
 	hud.skip_visible = opening
 	controls.shown = flow == Flow.FIGHT or (flow == Flow.INTRO and flow_ticks > intro_length - 40)
 	hud.pause_visible = flow != Flow.OVER
 	if flow == Flow.INTRO and intro_length == OPENING_TICKS and not _skipped:
 		camera.establish(views[0].position, views[1].position, flow_ticks + Engine.get_physics_interpolation_fraction())
-	elif flow == Flow.OVER and _winner >= 0 and flow_ticks > 60:
-		camera.feature(_shown[_winner], duel.fighters[_winner].facing, delta)
+	elif flow == Flow.OVER and _cheered:
+		var gap := _shown[1 - _winner] - _shown[_winner]
+		camera.feature(_shown[_winner], _audience, Vector2(gap.x, gap.z), delta)
 	else:
 		var big := 1.0 if duel.fighters[0].power_ticks > 0 or duel.fighters[1].power_ticks > 0 else 0.0
 		camera.follow(_shown[0], _shown[1], big, delta)

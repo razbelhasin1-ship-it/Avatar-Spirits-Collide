@@ -48,6 +48,7 @@ func setup(model: Node3D, spec := {}) -> void:
 	line.shader = OUTLINE
 	body_material.next_pass = line
 	body_material.set_shader_parameter("swap", 1.0 if spec.get("alt", false) else 0.0)
+	body_material.set_shader_parameter("second", spec.get("second", Vector3(0.4, 0.8, 0.85)))
 	eye_material = ShaderMaterial.new()
 	eye_material.shader = GLOW
 	mark_material = ShaderMaterial.new()

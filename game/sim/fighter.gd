@@ -43,6 +43,7 @@ var pillar := Vector3.ZERO
 var stun := 0
 var hold_ticks := 0
 var reel_ticks := 0
+var reel_to := 1.35
 var combo_hits := 0
 var combo_moves: Dictionary = {}
 var launches := 0
