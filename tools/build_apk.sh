@@ -3,9 +3,11 @@
 # Needs: the pinned Godot with matching export templates, Java 17+, apksigner and adb.
 # The debug keystore is generated locally and never committed.
 set -euo pipefail
+# Resolve the output before changing folder: Godot reads relative paths from the project folder.
+OUT="${1:+$(realpath -m "$1")}"
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
-OUT="${1:-$PWD/build/fourfold-debug.apk}"
+OUT="${OUT:-$PWD/build/fourfold-debug.apk}"
 WORK="$PWD/build"
 SDK="${ANDROID_HOME:-$WORK/android-sdk}"
 mkdir -p "$WORK" "$(dirname "$OUT")"
