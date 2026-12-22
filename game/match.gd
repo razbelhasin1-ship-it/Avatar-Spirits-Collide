@@ -11,27 +11,30 @@ const FighterView := preload("res://view/fighter_view.gd")
 const Animator := preload("res://view/fighter_animator.gd")
 const Effects := preload("res://view/effects.gd")
 const DuelCamera := preload("res://view/duel_camera.gd")
+const Sound := preload("res://view/sound.gd")
 const Rink := preload("res://arena/lanternfrost_rink.gd")
 const Controls := preload("res://ui/touch_controls.gd")
 const Hud := preload("res://ui/hud.gd")
 
 const ROSTER := {
 	"juno": {"name": "Juno Marrick", "native": Moves.WATER, "orrery": false},
-	"teo": {"name": "Teo Larkspur", "native": Moves.AIR, "orrery": true},
+	"corin": {"name": "Corin Larkspur", "native": Moves.AIR, "orrery": true},
 }
 const INTRO_TICKS := 100
 const BREAK_TICKS := 170
 
 enum Flow { INTRO, FIGHT, BREAK, OVER }
 
-var ids: Array[String] = ["juno", "teo"]
+var ids: Array[String] = ["juno", "corin"]
 var difficulty := "normal"
 var cpu_pattern := Callable()  ## Tests can replace the AI with a reproducible pattern.
+var player_pattern := Callable()  ## Same, for the player's side.
 var duel: Duel
 var ai: Ai
 var views: Array[FighterView] = []
 var animators: Array[Animator] = []
 var effects: Effects
+var sound: Sound
 var camera: DuelCamera
 var controls: Controls
 var hud: Hud
@@ -59,6 +62,8 @@ func _ready() -> void:
 	effects = Effects.new()
 	add_child(effects)
 	effects.setup(duel, views, forms, arena)
+	sound = Sound.new()
+	add_child(sound)
 	camera = DuelCamera.new()
 	camera.fov = 40.0
 	add_child(camera)
@@ -124,6 +129,7 @@ func _begin() -> void:
 	duel.begin_fight()
 	flow = Flow.FIGHT
 	flow_ticks = 0
+	sound.begin_cue()
 	hud.caption = "Begin!"
 	hud.caption_alpha = 1.0
 
@@ -131,13 +137,15 @@ func _begin() -> void:
 func _fight_tick() -> void:
 	for i in 2:
 		_before[i] = duel.fighters[i].pos
-	var mine := _player_input()
+	var mine: Dictionary = player_pattern.call(duel, 0) if player_pattern.is_valid() else _player_input()
 	if duel.freeze == 0:
 		_cpu_last = cpu_pattern.call(duel, 1) if cpu_pattern.is_valid() else ai.think(duel.fighters[1], duel.fighters[0], duel.sim_tick)
 	else:
 		_cpu_last = {"stick": _cpu_last.get("stick", Vector2.ZERO), "guard": _cpu_last.get("guard", false), "crouch": _cpu_last.get("crouch", false)}
 	duel.step([mine, _cpu_last])
 	effects.on_events(duel.events)
+	var at: Array[Vector3] = [duel.fighters[0].pos + Vector3.UP, duel.fighters[1].pos + Vector3.UP]
+	sound.on_events(duel.events, at)
 	for e in duel.events:
 		match String(e.type):
 			"contact":

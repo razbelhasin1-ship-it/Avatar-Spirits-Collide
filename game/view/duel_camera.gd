@@ -20,7 +20,7 @@ func follow(a: Vector3, b: Vector3, big: float, delta: float) -> void:
 		_yaw = want if not _ready_once else lerp_angle(_yaw, want, 1.0 - exp(-4.2 * delta))
 	var mid := (a + b) * 0.5
 	mid.y = 0.98 + maxf(a.y, b.y) * 0.30
-	var goal := clampf(3.7 + sep * 0.72 + big * 1.4, 4.3, 9.0)
+	var goal := clampf(4.1 + sep * 0.78 + big * 1.3, 4.8, 9.5)
 	var k := 1.0 if not _ready_once else 1.0 - exp(-5.5 * delta)
 	_mid = _mid.lerp(mid, k)
 	_dist = lerpf(_dist, goal, k * 0.7)
@@ -28,6 +28,8 @@ func follow(a: Vector3, b: Vector3, big: float, delta: float) -> void:
 	var out := Vector3(sin(_yaw), 0, cos(_yaw))
 	shake = maxf(0.0, shake - delta * 2.6)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * shake * 0.09 * shake_scale
+	h_offset = _dist * 0.055
+	v_offset = -_dist * 0.060
 	look_at_from_position(_mid + out * _dist + Vector3(0, 0.55 + _dist * 0.13, 0) + jolt, _mid + jolt * 0.4)
 
 

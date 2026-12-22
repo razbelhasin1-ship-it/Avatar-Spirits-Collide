@@ -146,7 +146,7 @@ func _lighting() -> void:
 	var fill := DirectionalLight3D.new()
 	fill.look_at_from_position(Vector3(5, 4, 7), Vector3.ZERO)
 	fill.light_color = Color("ffcf9e")
-	fill.light_energy = 0.42
+	fill.light_energy = 0.20
 	add_child(fill)
 
 

@@ -421,7 +421,7 @@ def juno():
     return rig, m
 
 
-def teo():
+def corin():
     """Kite maker: slim, auburn curls, teal and cream jacket, feather-barb markings."""
     b = dict(shoulder=0.96, chest=0.94, waist=0.92, hip=0.94, limb=0.92, arm_len=1.03, jaw=0.94, face=0.97, nose=1.05)
     rig = Rig(b)
@@ -484,7 +484,7 @@ def teo():
     return rig, m
 
 
-FIGHTERS = {"juno": juno, "teo": teo}
+FIGHTERS = {"juno": juno, "corin": corin}
 
 
 # ---------------------------------------------------------------- export

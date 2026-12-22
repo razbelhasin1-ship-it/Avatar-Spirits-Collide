@@ -49,7 +49,7 @@ Nine playable seconds, once per round. All ten fighters get continuous white eye
 | 6 | Bram Okoro | Water | Clear | no | none | Lighthouse keeper. Huge frame, mustard oilskin, rope harness, braided beard. Draws people in. |
 | 7 | Hesta Quarrow | Earth | Clear | no | twin folding bucklers | Quarry mistress. Very tall, rust and bone work leathers, slatted bronze bucklers that snap open. Holds a line. |
 | 8 | Aldous Fenn | Fire | Clear | no | none | Retired kiln master. Bald, great grey moustache, indigo wrap and ash shawl. Waits for an opening. |
-| 9 | Teo Larkspur | Air | Orrery | yes | collapsible kite pole | Kite maker. Auburn curls, teal and cream jacket, feather-barb markings. Evades and repositions. |
+| 9 | Corin Larkspur | Air | Orrery | yes | kite-reel staff | Kite maker. Auburn curls, teal and cream jacket, feather-barb markings. Evades and repositions. |
 | 10 | Juno Marrick | Water | Clear | no | none | Ice-dock boxer. Copper undercut, freckles, burgundy wrap vest, white knuckle tape. Cuts off retreats. |
 
 ### Native F+B signatures
@@ -64,7 +64,7 @@ Nine playable seconds, once per round. All ten fighters get continuous white eye
 | Bram | Haul Line | Sweeping step, heavy curl of water hooked past the shoulder and slammed back | Stand in the inner pocket |
 | Hesta | Split Quarry | Heel plant, bucklers snap apart, two ridges on diverging paths | Take the gap between them |
 | Aldous | Long Firing | Two-handed gather, sustained stream over a limited arc | Flank the start or punish the end |
-| Teo | Kite Turn | Plants the pole, vaults outside a straight attack, sweeps the landing line | Delayed tracking move |
+| Corin | Kite Turn | Plants the reel staff, vaults outside a straight attack, sweeps the landing line | Delayed tracking move |
 | Juno | Breakpoint | Two water-clad punches, a deliberate gap, then a turning breaker | Challenge the gap |
 
 ## Arenas
@@ -82,9 +82,9 @@ Nine playable seconds, once per round. All ten fighters get continuous white eye
 
 ## Acceptance scenes
 
-1. **Juno against Teo, Lanternfrost Rink.** Teo rolls his pole hand to hand, the
+1. **Juno against Corin, Lanternfrost Rink.** Corin rolls his reel staff hand to hand, the
    Bellkeeper calls "Begin!", he sends a narrow gust. Juno steps around it and it
    shears loose frost off the wall behind her. Water ribbon, earth shelf, air catch,
    fire kick, all from live input.
-2. **Both Fourfold States.** Teo enters Orrery Form with four readable layers around
+2. **Both Fourfold States.** Corin enters Orrery Form with four readable layers around
    him. Juno answers in Clear Form with white eyes, a wall of water and no orbit.

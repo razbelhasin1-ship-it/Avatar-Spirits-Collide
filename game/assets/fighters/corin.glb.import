@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://rffi0npwp04n"
-path="res://.godot/imported/teo.glb-9ffd72ea70f5be66e12971a11be79aaa.scn"
+uid="uid://c8y1e6jbrwgti"
+path="res://.godot/imported/corin.glb-6f8f8d71b0c89a39df6885b04c564bb0.scn"
 
 [deps]
 
-source_file="res://assets/fighters/teo.glb"
-dest_files=["res://.godot/imported/teo.glb-9ffd72ea70f5be66e12971a11be79aaa.scn"]
+source_file="res://assets/fighters/corin.glb"
+dest_files=["res://.godot/imported/corin.glb-6f8f8d71b0c89a39df6885b04c564bb0.scn"]
 
 [params]
 

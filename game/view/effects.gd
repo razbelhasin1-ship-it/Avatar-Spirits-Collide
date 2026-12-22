@@ -60,7 +60,7 @@ func setup(d: Duel, v: Array[FighterView], orrery_flags: Array[bool], where: Nod
 	orrery = orrery_flags
 	arena = where
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("6d6a78")
+	stone.albedo_color = Color("938c98")
 	stone.roughness = 0.95
 	_mats = [_shader(GUST), _shader(FLOW), stone, _shader(EMBER)]
 	for i in 5:

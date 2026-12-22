@@ -13,7 +13,7 @@ const LEVELS := {
 ## Personality: preferred range, how often it circles, and favourite openers.
 const STYLES := {
 	"juno": {"range": 1.7, "circle": 0.25, "openers": [["B", 1, 0], ["L", 1, 0], ["H", 2, 1], ["H", 3, 0], ["H", 1, -1]]},
-	"teo": {"range": 2.8, "circle": 0.60, "openers": [["B", 0, 0], ["H", 0, -1], ["B", 0, -1], ["L", 0, 0], ["B", 3, 0], ["B", 1, 0]]},
+	"corin": {"range": 2.8, "circle": 0.60, "openers": [["B", 0, 0], ["H", 0, -1], ["B", 0, -1], ["L", 0, 0], ["B", 3, 0], ["B", 1, 0]]},
 }
 
 var level: Dictionary

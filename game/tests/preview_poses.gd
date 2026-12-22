@@ -41,7 +41,7 @@ func _run() -> void:
 		for c in commands.size():
 			var view := FighterView.new()
 			world.add_child(view)
-			view.setup(_model("teo" if e in [Moves.AIR, Moves.FIRE] else "juno"))
+			view.setup(_model("corin" if e in [Moves.AIR, Moves.FIRE] else "juno"))
 			view.position = Vector3(c * 1.75, -e * 2.25, 0)
 			view.rotation.y = deg_to_rad(68)
 			var pose := Poses.stance(e)

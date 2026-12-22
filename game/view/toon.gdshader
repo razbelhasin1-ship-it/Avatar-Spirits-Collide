@@ -15,6 +15,12 @@ void fragment() {
 
 void light() {
 	float wrapped = dot(NORMAL, LIGHT) * 0.5 + 0.5;
-	float lit = smoothstep(0.47, 0.55, wrapped) * mix(0.35, 1.0, ATTENUATION);
-	DIFFUSE_LIGHT += mix(shade_tint * 0.55, vec3(1.0), lit) * LIGHT_COLOR / PI;
+	float band = smoothstep(0.47, 0.55, wrapped);
+	if (LIGHT_IS_DIRECTIONAL) {
+		// Attenuation is only shadow here, so shaded areas keep their tint.
+		DIFFUSE_LIGHT += mix(shade_tint * 0.55, vec3(1.0), band * mix(0.35, 1.0, ATTENUATION)) * LIGHT_COLOR / PI;
+	} else {
+		// Lamps must fall off with distance, or every lantern lights the whole court.
+		DIFFUSE_LIGHT += band * ATTENUATION * LIGHT_COLOR / PI;
+	}
 }

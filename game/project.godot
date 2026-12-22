@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/name="FOURFOLD: Clash of Wardens"
 run/main_scene="res://match.tscn"
+config/icon="res://assets/icon/icon_192.png"
 config/features=PackedStringArray("4.8", "Mobile")
 
 [display]

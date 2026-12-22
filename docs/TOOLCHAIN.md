@@ -23,4 +23,4 @@ Rebuild fighter models:
 
 Render model turnarounds:
 
-    godot --path game -s res://tests/preview_fighters.gd -- OUT_DIR juno teo
+    godot --path game -s res://tests/preview_fighters.gd -- OUT_DIR juno corin
