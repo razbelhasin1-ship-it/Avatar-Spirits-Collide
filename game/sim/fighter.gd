@@ -7,6 +7,7 @@ const MAX_HEALTH := 1000.0
 const MAX_METER := 100.0
 
 var index := 0
+var id := ""
 var native := 0
 var element := 0
 var pending_element := -1
@@ -121,7 +122,22 @@ func stick_dir() -> int:
 func height() -> float:
 	if state == State.AIRBORNE:
 		return 1.4
-	return 1.05 if crouching else 1.7
+	return 1.05 if crouching or _within("duck") else 1.7
+
+
+## Extra clearance while a signature vaults. Low attacks pass underneath.
+func lift() -> float:
+	if not _within("hop"):
+		return 0.0
+	var w: Vector2i = move.hop
+	return 0.62 * sin(PI * float(mtick - w.x) / float(w.y - w.x))
+
+
+func _within(key: String) -> bool:
+	if state != State.ATTACK or move.is_empty():
+		return false
+	var w: Vector2i = move[key]
+	return w.y > 0 and mtick >= w.x and mtick <= w.y
 
 
 func untouchable() -> bool:

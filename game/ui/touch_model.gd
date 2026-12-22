@@ -1,8 +1,9 @@
 extends RefCounted
 ## Two-thumb input as pure logic, so it can be tested with synthetic touch IDs.
-## Every touch keeps one owner until release. Sizes are in 720-line units (1 dp is about 1.85).
+## Every touch keeps one owner until release. Sizes are in 720-line units (1 dp is about 1.75 to 2.0).
 
 const STICK_RADIUS := 95.0
+const TILE := 96.0  ## Smallest target. The controls scale up if this would be under 48 dp.
 const FLICK := 0.72
 
 var size := Vector2(1600, 720)
@@ -16,6 +17,7 @@ var guard := false
 var crouch := false
 var sliding := -1
 var hover := ""
+var slide_at := Vector2.ZERO
 
 var _touch: Dictionary = {}
 var _events: Array = []
@@ -26,22 +28,31 @@ var _out_tick := 0
 var _out_dir := Vector2i.ZERO
 var _tap_dir := Vector2i.ZERO
 var _tap_tick := -99
+var _lit: Dictionary = {}
 
 
 func _init() -> void:
 	layout(size)
 
 
-func layout(area: Vector2, k := 1.0) -> void:
+## `nudge` moves the right-hand cluster inward and up. `inset` keeps it clear of cut-outs.
+func layout(area: Vector2, k := 1.0, nudge := Vector2.ZERO, inset := Vector4.ZERO) -> void:
 	size = area
 	ui_scale = k
-	var spots := {"L": [300, 92, 56], "H": [190, 200, 60], "B": [76, 290, 56], "G": [94, 92, 60], "S": [205, 352, 46]}
+	var spots := {"L": [300, 92, 56], "H": [190, 200, 60], "B": [76, 290, 56], "G": [94, 92, 60], "S": [205, 354, 50]}
+	var room := area - Vector2(inset.z + 494.0 * k + area.x * 0.45, inset.w + 120.0 + 404.0 * k)
+	var corner := area - Vector2(inset.z + clampf(nudge.x, 0.0, maxf(0.0, room.x)), inset.w + clampf(nudge.y, 0.0, maxf(0.0, room.y)))
 	buttons = {}
 	for name: String in spots:
-		buttons[name] = {"pos": area - Vector2(spots[name][0], spots[name][1]) * k, "r": float(spots[name][2]) * k}
+		buttons[name] = {"pos": corner - Vector2(spots[name][0], spots[name][1]) * k, "r": float(spots[name][2]) * k}
 	glyphs = []
-	for c in [Vector2(440, 330), Vector2(346, 330), Vector2(440, 236), Vector2(346, 236)]:
-		glyphs.append(Rect2(area - (c + Vector2(44, 44)) * k, Vector2(88, 88) * k))
+	for c in [Vector2(446, 334), Vector2(348, 334), Vector2(446, 236), Vector2(348, 236)]:
+		glyphs.append(Rect2(corner - (c + Vector2.ONE * TILE * 0.5) * k, Vector2.ONE * TILE * k))
+
+
+## True for a moment after a tap, so the button can answer it.
+func lit(name: String) -> bool:
+	return _tick - int(_lit.get(name, -99)) < 6
 
 
 ## "L", "H", "B", "G", "S", "E0".."E3" or "".
@@ -60,7 +71,7 @@ func press(id: int, pos: Vector2) -> void:
 		return
 	var hit := pick(pos)
 	if hit == "":
-		if pos.x < size.x * 0.45 and not stick_down:
+		if pos.x < size.x * 0.45 and pos.y > size.y * 0.20 and not stick_down:
 			_touch[id] = {"role": "stick"}
 			stick_down = true
 			stick_origin = pos
@@ -69,6 +80,7 @@ func press(id: int, pos: Vector2) -> void:
 		if sliding < 0:
 			sliding = int(hit.substr(1))
 			hover = hit
+			slide_at = pos
 			_touch[id] = {"role": "glyph"}
 	elif hit == "G":
 		_touch[id] = {"role": "guard", "from": pos}
@@ -76,6 +88,7 @@ func press(id: int, pos: Vector2) -> void:
 		crouch = false
 	else:
 		_touch[id] = {"role": "spent"}
+		_lit[hit] = _tick
 		_events.append({"type": "state"} if hit == "S" else {"type": "attack", "button": hit})
 
 
@@ -87,6 +100,7 @@ func drag(id: int, pos: Vector2) -> void:
 			stick = ((pos - stick_origin) / (STICK_RADIUS * ui_scale)).limit_length(1.0)
 		"glyph":
 			hover = pick(pos)
+			slide_at = pos
 		"guard":
 			crouch = pos.y - (_touch[id].from as Vector2).y > 40.0 * ui_scale
 
@@ -108,6 +122,7 @@ func release(id: int, pos: Vector2, canceled := false) -> void:
 			if not canceled:
 				if to in ["L", "H", "B"]:
 					_events.append({"type": "attack", "button": to, "element": sliding})
+					_lit[to] = _tick
 				elif to == "E%d" % sliding:
 					_events.append({"type": "switch", "element": sliding})
 			sliding = -1
@@ -121,6 +136,11 @@ func cancel_all() -> void:
 	_events.clear()
 	_out = false
 	_tap_dir = Vector2i.ZERO
+
+
+## Drops queued commands but keeps every thumb where it is, so a stick held before the start cue still works.
+func flush() -> void:
+	_events.clear()
 
 
 ## Once per simulation tick. The basis is latched while the stick is held.

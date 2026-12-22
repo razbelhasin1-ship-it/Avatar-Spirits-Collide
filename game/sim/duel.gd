@@ -25,17 +25,76 @@ var phase: Phase = Phase.READY
 var freeze := 0
 var clock := ROUND_TICKS
 var sim_tick := 0
-var arena_radius := 6.5
+var arena_radius := 6.5  ## Used only while no outline is set.
+var _normals := PackedVector2Array()
+var _offsets := PackedFloat32Array()
 var wins: Array[int] = [0, 0]
 var round_index := 1
 var last_winner := -1
 var _uid := 0
 
 
-func _init(native_a: int, native_b: int) -> void:
+func _init(native_a: int, native_b: int, id_a := "", id_b := "") -> void:
 	fighters.append(Fighter.new(0, native_a))
 	fighters.append(Fighter.new(1, native_b))
+	fighters[0].id = id_a
+	fighters[1].id = id_b
 	reset_round()
+
+
+## Convex floor plan. Fighters slide along its edges and attacks stop at them.
+func set_outline(points: PackedVector2Array) -> void:
+	_normals.clear()
+	_offsets.clear()
+	for i in points.size():
+		var a := points[i]
+		var edge := points[(i + 1) % points.size()] - a
+		var n := Vector2(edge.y, -edge.x).normalized()
+		if n.dot(a) < 0.0:
+			n = -n
+		_normals.append(n)
+		_offsets.append(n.dot(a))
+
+
+## How far `p` is beyond the boundary, along the outward normal. Zero while inside.
+func beyond(p: Vector2) -> Vector2:
+	if _normals.is_empty():
+		var over := p.length() - arena_radius
+		return p.normalized() * over if over > 0.0 else Vector2.ZERO
+	var worst := 0.0
+	var out := Vector2.ZERO
+	for i in _normals.size():
+		var over := p.dot(_normals[i]) - _offsets[i]
+		if over > worst:
+			worst = over
+			out = _normals[i] * over
+	return out
+
+
+## Clear floor from `p` along `dir`, for the camera and the AI's sense of the walls.
+func room(p: Vector2, dir: Vector2) -> float:
+	if _normals.is_empty():
+		var b := p.dot(dir)
+		return -b + sqrt(maxf(0.0, b * b - p.length_squared() + arena_radius * arena_radius))
+	var best := 99.0
+	for i in _normals.size():
+		var closing := dir.dot(_normals[i])
+		if closing > 0.001:
+			best = minf(best, maxf(0.0, (_offsets[i] - p.dot(_normals[i])) / closing))
+	return best
+
+
+## Returns the outward normal if the fighter had to be put back on the floor.
+func _contain(f: Fighter) -> Vector2:
+	var normal := Vector2.ZERO
+	for i in 3:
+		var out := beyond(f.planar())
+		if out == Vector2.ZERO:
+			break
+		_shift(f, -out)
+		if normal == Vector2.ZERO:
+			normal = out.normalized()
+	return normal
 
 
 func reset_round() -> void:
@@ -254,8 +313,12 @@ func _try_command(f: Fighter, opp: Fighter) -> bool:
 				opp.slide += (opp.planar() - f.planar()).normalized() * 0.8
 			_emit("power_start", f.index)
 			return true
-	_start_move(f, opp, Moves.resolve(f.element, button, dir, f.power_ticks > 0))
+	_start_move(f, opp, _resolve(f, button, dir))
 	return true
+
+
+func _resolve(f: Fighter, button: String, dir: int) -> String:
+	return Moves.resolve(f.element, button, dir, f.power_ticks > 0, f.native, f.id)
 
 
 func _start_move(f: Fighter, opp: Fighter, id: String) -> void:
@@ -282,6 +345,9 @@ func _attack(f: Fighter, opp: Fighter) -> void:
 	if f.mtick <= startup:
 		_shift(f, f.facing * float(m.advance) / startup)
 		_shift(f, _side_axis(f, opp) * float(f.side) * float(m.lateral) / startup)
+		@warning_ignore("integer_division")
+		if float(m.inhale) > 0.0 and f.mtick > startup / 3 and opp.pos.y <= 0.01 and _strike_overlaps(f, opp, m):
+			_shift(opp, -f.facing * float(m.inhale) / (startup * 0.67))
 	if f.link_open():
 		_apply_pending_for_link(f)
 	if _is_attack(f.buffer):
@@ -291,7 +357,7 @@ func _attack(f: Fighter, opp: Fighter) -> void:
 			if chains:
 				_start_move(f, opp, String(m.chain))
 			else:
-				_start_move(f, opp, Moves.resolve(f.element, String(f.buffer.button), int(f.buffer.dir), f.power_ticks > 0))
+				_start_move(f, opp, _resolve(f, String(f.buffer.button), int(f.buffer.dir)))
 			return
 	if f.mtick >= Moves.total_ticks(m):
 		f.to_neutral()
@@ -306,14 +372,16 @@ func _apply_pending_for_link(f: Fighter) -> void:
 func _gather_attack(f: Fighter, opp: Fighter, contacts: Array[Dictionary]) -> void:
 	if f.state != Fighter.State.ATTACK:
 		return
-	var m := f.move
+	var m: Dictionary = f.move
 	var since := f.mtick - int(m.startup)
 	match int(m.kind):
 		Moves.Kind.PROJECTILE:
 			if since == 0:
-				_uid += 1
-				projectiles.append({"uid": _uid, "owner": f.index, "move": m, "id": f.move_id, "origin": f.planar(), "y": f.pos.y,
-					"aim": f.facing, "front": 0.0, "life": int(m.life), "fresh": true})
+				var volley := _uid + 1
+				for turn: float in (m.fan if not (m.fan as Array).is_empty() else [0.0]):
+					_uid += 1
+					projectiles.append({"uid": _uid, "volley": volley, "owner": f.index, "move": m, "id": f.move_id, "origin": f.planar(), "y": f.pos.y,
+						"aim": f.facing.rotated(turn), "front": 0.0, "life": int(m.life), "fresh": true, "kindled": false})
 				_emit("release", f.index, {"move": f.move_id})
 			return
 		Moves.Kind.BARRIER:
@@ -326,15 +394,14 @@ func _gather_attack(f: Fighter, opp: Fighter, contacts: Array[Dictionary]) -> vo
 			return
 		Moves.Kind.PILLAR:
 			if f.mtick == int(m.lock):
-				f.pillar = Vector3(opp.pos.x, 0, opp.pos.z)
+				var to := opp.planar() - f.planar()
+				var spot := f.planar() + (to.limit_length(float(m.range)) if float(m.range) > 0.0 else to)
+				f.pillar = Vector3(spot.x, 0, spot.y)
 				_emit("pillar_mark", f.index, {"pos": f.pillar})
-	if since < 0:
+	var idx := Moves.active_index(m, since)
+	if idx < f.hits_done:
 		return
-	var gap := int(m.gap)
-	@warning_ignore("integer_division")
-	var idx := 0 if gap == 0 else since / gap
-	if idx >= int(m.hits) or idx < f.hits_done or since - idx * gap >= int(m.active):
-		return
+	m = Moves.stage(m, idx)
 	if opp.untouchable() or not _strike_overlaps(f, opp, m):
 		return
 	f.hits_done = idx + 1
@@ -357,16 +424,60 @@ func _strike_overlaps(f: Fighter, opp: Fighter, m: Dictionary) -> bool:
 		Moves.Kind.PILLAR:
 			return opp.planar().distance_to(Vector2(f.pillar.x, f.pillar.z)) <= float(m.half) + BODY
 	var ahead := d.dot(f.facing)
-	return ahead >= -0.1 and ahead <= reach and absf(d.cross(f.facing)) <= float(m.half) + BODY
+	return ahead >= float(m.inner) - 0.1 and ahead <= reach and absf(d.cross(f.facing)) <= float(m.half) + BODY
 
 
 func _vertical_overlap(base: float, opp: Fighter, m: Dictionary) -> bool:
-	return base + float(m.hi) >= opp.pos.y and base + float(m.lo) <= opp.pos.y + opp.height()
+	var foot := opp.pos.y + opp.lift()
+	return base + float(m.hi) >= foot and base + float(m.lo) <= foot + opp.height()
+
+
+## Opposing travelling attacks that cross are settled by the clash table before anyone can be hit.
+func _clash_projectiles() -> void:
+	for a in projectiles:
+		for b in projectiles:
+			if int(a.owner) != 0 or int(b.owner) != 1 or int(a.life) <= 0 or int(b.life) <= 0:
+				continue
+			var from := _travel(a, 0.0) - _travel(b, 0.0)
+			var move := _travel(a, 1.0) - _travel(b, 1.0) - from
+			var k := clampf(-from.dot(move) / maxf(0.0001, move.length_squared()), 0.0, 1.0)
+			if (from + move * k).length() > float(a.move.half) + float(b.move.half) + 0.15:
+				continue
+			var ea := int(a.move.element)
+			var eb := int(b.move.element)
+			var rule := Moves.clash(ea, eb)
+			var big_a := String(a.id).ends_with("BX")
+			var big_b := String(b.id).ends_with("BX")
+			var keep: Dictionary = {}
+			if big_a != big_b:
+				keep = a if big_a else b
+			elif int(rule.wins) >= 0:
+				keep = a if ea == int(rule.wins) else b
+				if rule.has("life"):
+					keep.life = mini(int(keep.life), int(rule.life))
+				if rule.has("bonus") and not bool(keep.kindled):
+					keep.move = (keep.move as Dictionary).duplicate()
+					keep.move.damage = float(keep.move.damage) + float(rule.bonus)
+					keep.kindled = true
+			var at := (_travel(a, k) + _travel(b, k)) * 0.5
+			for p: Dictionary in [a, b]:
+				if not is_same(p, keep):
+					p.life = 0
+			_emit("clash", int(keep.owner) if not keep.is_empty() else -1, {"kind": rule.event, "pos": at})
+	projectiles = projectiles.filter(func(p: Dictionary) -> bool: return int(p.life) > 0)
+
+
+func _travel(p: Dictionary, tick_part: float) -> Vector2:
+	return (p.origin as Vector2) + (p.aim as Vector2) * (float(p.front) + float(p.move.speed) * TICK * tick_part)
 
 
 func _gather_projectiles(contacts: Array[Dictionary]) -> void:
+	_clash_projectiles()
 	var alive: Array[Dictionary] = []
+	var landed := {}
 	for p in projectiles:
+		if landed.has(int(p.volley)):
+			continue
 		var m: Dictionary = p.move
 		var prev := float(p.front)
 		var front := prev + (float(m.muzzle) if bool(p.fresh) else float(m.speed) * TICK)
@@ -389,14 +500,15 @@ func _gather_projectiles(contacts: Array[Dictionary]) -> void:
 		if not opp.untouchable() and ahead + BODY >= prev - 0.05 and ahead - BODY <= front \
 				and absf(d.cross(aim)) <= float(m.half) + BODY and _vertical_overlap(float(p.y), opp, m):
 			contacts.append(_contact(fighters[int(p.owner)], opp, m, String(p.id), aim))
+			landed[int(p.volley)] = true
 			continue
 		if int(p.life) <= 0:
 			continue
-		if (origin + aim * front).length() > arena_radius + 0.4:
+		if beyond(origin + aim * front).length() > 0.4:
 			_emit("wall_impact", int(p.owner), {"move": p.id, "pos": origin + aim * front})
 			continue
 		alive.append(p)
-	projectiles = alive
+	projectiles = alive.filter(func(p: Dictionary) -> bool: return not landed.has(int(p.volley)))
 
 
 func _crosses_barrier(a: Vector2, b: Vector2, half: float, wall: Dictionary) -> bool:
@@ -444,6 +556,7 @@ func _apply(c: Dictionary) -> void:
 			freeze = maxi(freeze, 5)
 		"block":
 			var precise := d.state == Fighter.State.GUARD and d.guard_ticks <= 4
+			c.precise = precise
 			var crouch := d.crouching
 			d.set_state(Fighter.State.BLOCKSTUN)
 			d.crouching = crouch
@@ -458,7 +571,7 @@ func _apply(c: Dictionary) -> void:
 				a.contact_hit = true
 				a.contact_tick = a.mtick
 			freeze = maxi(freeze, int(m.hitstop))
-	_emit("contact", a.index, {"move": c.id, "outcome": c.outcome, "counter": c.counter, "pos": d.pos})
+	_emit("contact", a.index, {"move": c.id, "outcome": c.outcome, "counter": c.counter, "precise": c.get("precise", false), "pos": d.pos})
 
 
 func _apply_hit(a: Fighter, d: Fighter, m: Dictionary, id: String, aim: Vector2, counter: bool) -> void:
@@ -564,11 +677,8 @@ func _physics(f: Fighter, opp: Fighter) -> void:
 				_emit("land", f.index)
 			elif f.state == Fighter.State.AIR_RECOVER:
 				f.to_neutral()
-	var p := f.planar()
-	if p.length() > arena_radius:
-		var n := p.normalized()
-		f.pos.x = n.x * arena_radius
-		f.pos.z = n.y * arena_radius
+	var n := _contain(f)
+	if n != Vector2.ZERO:
 		if f.in_combo() and not f.wall_used and f.slide.dot(n) > 0.8:
 			f.wall_used = true
 			f.stun += 8
@@ -589,10 +699,7 @@ func _separate() -> void:
 	_shift(a, -n * (0.7 - gap) * 0.5)
 	_shift(b, n * (0.7 - gap) * 0.5)
 	for f in fighters:
-		if f.planar().length() > arena_radius:
-			var e := f.planar().normalized() * arena_radius
-			f.pos.x = e.x
-			f.pos.z = e.y
+		_contain(f)
 
 
 func _check_round_end() -> void:

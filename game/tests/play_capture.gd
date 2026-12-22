@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays the acceptance scenes through real touch events and saves in-engine frames.
-## godot --fixed-fps 60 --path game -s res://tests/play_capture.gd -- OUT_DIR
+## godot --fixed-fps 60 --path game -s res://tests/play_capture.gd -- OUT_DIR [route|state|open]
 
 const Moves := preload("res://sim/moves.gd")
 const Fighter := preload("res://sim/fighter.gd")
@@ -14,10 +14,13 @@ var done := {}
 var log_lines: Array[String] = []
 var base := Vector2(220, 520)
 var mark := 0
+var part := "route"
 
 
 func _initialize() -> void:
 	out = OS.get_cmdline_user_args()[0]
+	if OS.get_cmdline_user_args().size() > 1:
+		part = OS.get_cmdline_user_args()[1]
 	game = (load("res://match.tscn") as PackedScene).instantiate()
 	game.cpu_pattern = _cpu
 	root.add_child(game)
@@ -69,8 +72,16 @@ func _tick() -> void:
 	if game.flow == game.Flow.INTRO:
 		if game.flow_ticks == 2:
 			RenderingServer.render_loop_enabled = false
-		if game.flow_ticks == 60:
-			_shoot("01_ready")
+		if part != "open":
+			if game.flow_ticks == 14:
+				game.skip_intro()
+		else:
+			var shots := {8: "o1_wide", 60: "o2_first", 84: "o3_first", 150: "o4_second", 176: "o5_second", 215: "o6_duel"}
+			if shots.has(game.flow_ticks):
+				_shoot(shots[game.flow_ticks])
+		return
+	if part == "open":
+		quit()
 		return
 	clock += 1
 	var f: Fighter = game.duel.fighters[0]
@@ -80,8 +91,10 @@ func _tick() -> void:
 			log_lines.append("tick %d %s %s" % [clock, e.move, e.outcome])
 			if int(e.who) == 0 and e.outcome == "hit":
 				_shoot({"water.B": "03_ribbon", "earth.FH": "04_shelf", "air.B": "05_catch", "fire.H": "06_kick"}.get(e.move, "extra"))
+	if part == "state" and mark == 0:
+		mark = clock
 	# Left thumb: depth flick around the gust.
-	match clock:
+	match clock if part == "route" else -1:
 		27:
 			_touch(0, base, true)
 			_drag(0, base + Vector2(0, -95))
@@ -117,6 +130,9 @@ func _route(f: Fighter) -> void:
 	if step == 3 and opened < 0 and f.state == Fighter.State.NEUTRAL or clock > 420:
 		mark = clock
 		log_lines.append("route finished at tick %d, foe health %d" % [clock, game.duel.fighters[1].health])
+		for l in log_lines:
+			print(l)
+		quit()
 
 
 func _ultimates(t: int, f: Fighter, _foe: Fighter) -> void:
